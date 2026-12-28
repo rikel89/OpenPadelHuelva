@@ -628,9 +628,14 @@ describe("cobros y cancelaciones desde el panel", () => {
   });
 
   it("no cancela a una pareja que ya está en un sorteo", async () => {
-    const id = await one(
-      `select de.registration_id from public.draw_entries de
-        where not exists (select 1 from public.payments p where p.registration_id = de.registration_id) limit 1`,
+    const id = await couple();
+    await db.query(
+      `with d as (
+         insert into public.draws (tournament_category_id, random_seed, rules_snapshot)
+         select tournament_category_id, 's', '{}' from public.registrations where id = $1 returning id
+       )
+       insert into public.draw_entries (draw_id, registration_id, position) select id, $1, 1 from d`,
+      [id],
     );
     await actAs(ADMIN);
     await expect(act("cancel_registration", id)).rejects.toThrow("registration_in_draw");
