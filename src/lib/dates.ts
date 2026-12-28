@@ -47,6 +47,33 @@ export function fromLocalInput(value: string): string {
   return `${value.replace("T", " ")} ${TIME_ZONE}`;
 }
 
+/** Instante de una fecha y hora de Madrid (YYYY-MM-DDTHH:MM), en milisegundos. */
+export function localToInstant(value: string): number {
+  const asUtc = Date.parse(`${value}:00Z`);
+  const offsetAt = (instant: number) =>
+    Date.parse(`${toLocalInput(new Date(instant).toISOString())}:00Z`) - instant;
+  // La segunda pasada corrige las horas cercanas al cambio de hora.
+  return asUtc - offsetAt(asUtc - offsetAt(asUtc));
+}
+
+/** Días de un intervalo, ambos incluidos, como YYYY-MM-DD. */
+export function daysBetween(start: string, end: string): string[] {
+  const days: string[] = [];
+  for (let day = Date.parse(start); day <= Date.parse(end); day += 86_400_000) {
+    days.push(new Date(day).toISOString().slice(0, 10));
+  }
+  return days;
+}
+
+/** Día en Madrid de un instante, como YYYY-MM-DD. */
+export const dayOf = (value: DateInput) => formatDate(value).split("/").reverse().join("-");
+
+/** Por ejemplo, "sábado 23/01". Recibe YYYY-MM-DD. */
+export function formatWeekday(day: string): string {
+  const { weekday } = parts(day, { weekday: "long" }, "UTC");
+  return `${weekday} ${formatDate(day).slice(0, 5)}`;
+}
+
 /** Día de hoy en Madrid, como YYYY-MM-DD. */
 export function today(now: Date = new Date()): string {
   return formatDate(now).split("/").reverse().join("-");

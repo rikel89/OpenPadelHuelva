@@ -71,6 +71,10 @@ En `modules/competition`, sin dependencias de React, Next ni Supabase:
 - `bracket.ts` calcula el estado de todos los partidos a partir de los resultados. Una corrección vuelve a calcular el cuadro e indica qué resultados dejan de valer.
 - `score.ts` comprueba el marcador según el formato del torneo.
 
+- `schedule.ts` detecta los conflictos de horario. Impiden guardar los que no pueden ocurrir: dos partidos en una pista, un jugador en dos sitios o una ronda antes de que acabe la anterior. Solo avisan los demás: poco descanso, jugadores que coincidirían según los resultados, pistas retiradas y horas fuera del torneo.
+
+`save_match_schedule` guarda horas y pistas en una transacción, y `tournaments.schedule_version` impide que dos personas se pisen. Entre torneos distintos que comparten sede, la pista se comprueba justo antes de guardar, pero sin bloqueo. Al repetir un sorteo, el cuadro nuevo hereda las horas si tiene la misma forma. Los conflictos que aparecen después, por un resultado o un cambio de sorteo, se ven en Horarios.
+
 El servidor guarda lo calculado con `save_draft_draw`, `publish_draw` y `save_match_result`, cada una en una transacción. Al sortear y al publicar, la base de datos comprueba que están justo las parejas confirmadas. `draws.version` impide que dos personas se pisen al anotar. Publicar cierra la categoría, y un cuadro con partidos jugados no se vuelve a sortear.
 
 ## Diseño

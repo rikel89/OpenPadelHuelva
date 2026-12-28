@@ -37,7 +37,7 @@ export async function getDraw(drawId: string) {
        draw_entries (registration_id, position),
        matches (id, bracket, round, position, registration_a_id, registration_b_id, winner_id, status,
          outcome, loser_continues, winner_to_match_id, winner_to_slot, loser_to_match_id, loser_to_slot,
-         scheduled_at, courts (name), match_sets (set_number, games_a, games_b))`,
+         scheduled_at, court_id, courts (name), match_sets (set_number, games_a, games_b))`,
     )
     .eq("id", drawId)
     .maybeSingle();
@@ -55,7 +55,7 @@ export async function getDraw(drawId: string) {
       .map((entry) => ({ registrationId: entry.registration_id, position: entry.position }))
       .sort((a, b) => a.position - b.position),
     schedule: new Map(
-      matches.map((match) => [match.id, { at: match.scheduled_at, court: match.courts?.name ?? null }]),
+      matches.map((match) => [match.id, { at: match.scheduled_at, courtId: match.court_id, court: match.courts?.name ?? null }]),
     ),
   };
 }

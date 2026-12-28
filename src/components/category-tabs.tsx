@@ -5,12 +5,14 @@ import { cn } from "@/lib/utils";
 export function CategoryTabs({
   items,
   current,
+  label = "Elegir categoría",
 }: {
   items: { slug: string; label: string; href: string; note?: string }[];
   current: string;
+  label?: string;
 }) {
   return (
-    <nav aria-label="Elegir categoría" className="-mx-1 flex gap-2 overflow-x-auto p-1">
+    <nav aria-label={label} className="-mx-1 flex gap-2 overflow-x-auto p-1">
       {items.map((item) => (
         <Link
           key={item.slug}

@@ -22,6 +22,9 @@ Las reglas comunes a todos los torneos están en `COMPANY_RULES`, en `src/module
 | --- | --- | --- |
 | ¿Quien pasa sin rival (BYE) y pierde después va a consolación? | `byeLoserGoesToConsolation` | Sortear cuando no hay 8 o 16 parejas. Se puede elegir en cada torneo |
 | Formato: sets, juegos, punto de oro, último set | `scoring` | Nada: hasta decidirlo solo se comprueba quién gana más sets |
+| ¿Cuánto se reserva la pista para cada partido? | `matchMinutes`, en Horarios | Asignar horas: hay que elegirlo en cada torneo |
+| ¿Qué descanso mínimo hay entre dos partidos de un jugador? | `restMinutes`, en Horarios | Nada: hasta decidirlo no se avisa del descanso |
+| ¿Puede jugarse un torneo en varias sedes? | Una sede por torneo | Nada: se usan las pistas de la sede del torneo |
 | ¿Quien abandona o no se presenta en su primer partido sigue en consolación? | Se elige al anotar cada resultado | Nada |
 | ¿Cómo cuentan un abandono y una incomparecencia en el historial? | Sin definir | Historial deportivo |
 | ¿Se admiten sustituciones? ¿También tras el sorteo? | `substitutions` | Gestión de parejas |

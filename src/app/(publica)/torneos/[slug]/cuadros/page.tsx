@@ -32,6 +32,12 @@ export default async function DrawsPage({ params, searchParams }: PageProps<"/to
       <h1 className="headline mt-2 text-6xl md:text-7xl">Cuadros</h1>
       {selected && draw ? (
         <>
+          <Link
+            href={`/torneos/${slug}/horarios`}
+            className="mt-4 inline-block text-blue underline underline-offset-4"
+          >
+            Ver los partidos por hora y pista
+          </Link>
           <div className="mt-6">
             <CategoryTabs
               current={selected.slug}

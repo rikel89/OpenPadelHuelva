@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
-import { resolveBracket } from "./bracket";
+import { resolveBracket, type MatchResult } from "./bracket";
 import { buildMatches, drawEntries } from "./draw";
-import { roundsOf, slotText } from "./view";
+import { matchTitle, pairPath, roundsOf, slotText } from "./view";
 
 it("explica de dónde saldrá cada pareja", () => {
   let n = 0;
@@ -24,4 +24,21 @@ it("explica de dónde saldrá cada pareja", () => {
     ["Semifinales", "a, si pierde", "Perdedor de cuartos 2", "d, si pierde", "Perdedor de cuartos 4"],
     ["Final", "Ganador de semifinal 1", "Ganador de semifinal 2"],
   ]);
+});
+
+it("dice qué partido juega una pareja y cuál vendría si gana o si pierde", () => {
+  let n = 0;
+  const entries = Array.from("abcdefgh", (registrationId, i) => ({ registrationId, position: i + 1 }));
+  const nodes = buildMatches(entries, { consolation: true, byeLosers: false }, () => `m${++n}`);
+  const results = new Map<string, MatchResult>();
+  const path = (id: string) => {
+    const states = resolveBracket(nodes, results);
+    const { next, ifWins, ifLoses } = pairPath(states, id);
+    return [next, ifWins, ifLoses].map((state) => state && matchTitle(state, states));
+  };
+  expect(path("a")).toEqual(["Cuartos 1", "Semifinal 1", "Semifinal 1 de consolación"]);
+  const first = nodes.find(({ entryA }) => entryA === "a")!;
+  results.set(first.id, { pairA: "a", pairB: "b", winnerId: "a", outcome: "played", sets: [], loserContinues: true });
+  expect(path("a")).toEqual(["Semifinal 1", "Final", null]);
+  expect(path("b")).toEqual(["Semifinal 1 de consolación", "Final de consolación", null]);
 });

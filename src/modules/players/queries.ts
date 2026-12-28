@@ -1,6 +1,8 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
-import { compareMatches } from "@/modules/competition/bracket";
+import type { MatchState } from "@/modules/competition/bracket";
+import { getDraw } from "@/modules/competition/queries";
+import { matchTitle, pairPath, slotText } from "@/modules/competition/view";
 import { getVisiblePairs } from "@/modules/tournaments/queries";
 
 export async function getMyPlayer(userId: string) {
@@ -21,7 +23,7 @@ export async function getMyRegistrations(playerId: string) {
     .select(
       `registrations!inner (id, reference, status, created_at, access_token,
          tournament_categories!inner (categories (slug, short_name),
-           tournaments (id, slug, name, starts_on, ends_on)))`,
+           tournaments (id, slug, name, starts_on, ends_on, clubs (name))))`,
     )
     .eq("player_id", playerId)
     .is("replaced_at", null);
@@ -44,38 +46,33 @@ export async function getMyRegistrations(playerId: string) {
 
 export type MyRegistration = Awaited<ReturnType<typeof getMyRegistrations>>[number];
 
-/** Cuadros publicados en los que participa la pareja, con su próximo partido. */
-export async function getMyDraw(registrationId: string) {
+/** Cuadro publicado de la pareja: su próximo partido y lo que vendría después. Null si no hay. */
+export async function getMyDraw(registrationId: string, pairs: Map<string, string>) {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("draw_entries")
-    .select(
-      `draws!inner (status, matches (id, bracket, round, position, registration_a_id, registration_b_id,
-         status, scheduled_at, courts (name)))`,
-    )
+    .select("draws!inner (id, status)")
     .eq("registration_id", registrationId)
     .eq("draws.status", "published")
     .maybeSingle();
   if (error) throw new Error("No se ha podido cargar tu cuadro", { cause: error });
-  if (!data) return null;
+  const draw = data && (await getDraw(data.draws.id));
+  if (!draw) return null;
 
-  const { matches } = data.draws;
-  const mine = matches
-    .filter((m) => m.registration_a_id === registrationId || m.registration_b_id === registrationId)
-    .sort(compareMatches);
-  const next = mine.find((m) => m.status !== "finished" && m.status !== "cancelled") ?? null;
-  const current = next ?? mine.at(-1) ?? null;
+  const { next, current, ifWins, ifLoses } = pairPath(draw.states, registrationId);
+  const describe = (state: MatchState | null) =>
+    state && { title: matchTitle(state, draw.states), ...draw.schedule.get(state.node.id)! };
+  const rival =
+    next && (next.a.kind === "pair" && next.a.id === registrationId ? next.b : next.a);
 
   return {
-    next,
-    current,
+    next: describe(next),
+    rival: rival && slotText(rival, draw.states, (id) => pairs.get(id) ?? "Pareja"),
+    ifWins: describe(ifWins),
+    ifLoses: describe(ifLoses),
+    current: current && { bracket: current.node.bracket, round: current.node.round },
     totalRounds: current
-      ? Math.max(...matches.filter((m) => m.bracket === current.bracket).map((m) => m.round))
+      ? Math.max(...draw.states.filter((s) => s.node.bracket === current.node.bracket).map((s) => s.node.round))
       : 0,
-    rivalId: next
-      ? next.registration_a_id === registrationId
-        ? next.registration_b_id
-        : next.registration_a_id
-      : null,
   };
 }

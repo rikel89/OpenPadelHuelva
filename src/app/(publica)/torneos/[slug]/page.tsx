@@ -70,6 +70,11 @@ export default async function TournamentPage({ params }: PageProps<"/torneos/[sl
                 <Link href={`/torneos/${tournament.slug}/cuadros`}>Ver cuadros</Link>
               </Button>
             )}
+            {hasDraws && (
+              <Button asChild size="lg" variant="outline">
+                <Link href={`/torneos/${tournament.slug}/horarios`}>Ver horarios</Link>
+              </Button>
+            )}
           </div>
         </div>
       </CourtSurface>

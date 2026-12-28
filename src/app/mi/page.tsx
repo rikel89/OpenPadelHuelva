@@ -70,7 +70,7 @@ export default async function PlayerPage() {
 async function RegistrationPanel({ registration }: { registration: MyRegistration }) {
   const status = REGISTRATION_STATUS[registration.status];
   const { categories: category, tournaments: tournament } = registration.tournament_categories;
-  const draw = registration.status === "confirmed" ? await getMyDraw(registration.id) : null;
+  const draw = registration.status === "confirmed" ? await getMyDraw(registration.id, registration.pairs) : null;
 
   return (
     <article className="grid gap-4">
@@ -99,20 +99,39 @@ async function RegistrationPanel({ registration }: { registration: MyRegistratio
           <div className="mt-4 grid grid-cols-[1fr_auto_1fr] items-center gap-3 text-center text-lg font-semibold">
             <p>{registration.pair}</p>
             <span className="headline -skew-x-12 bg-lime px-3 py-2 text-xl text-navy">vs</span>
-            <p>{registration.pairs.get(draw.rivalId ?? "") ?? "Rival por decidir"}</p>
+            <p>{draw.rival}</p>
           </div>
           <ul className="mt-5 flex flex-wrap justify-center gap-x-8 gap-y-2 border-t border-white/20 pt-4 [&_svg]:size-5">
             <li className="flex items-center gap-2">
               <CalendarDays aria-hidden />
-              {draw.next.scheduled_at
-                ? `${formatDate(draw.next.scheduled_at)}, ${formatTime(draw.next.scheduled_at)}`
-                : "Hora por confirmar"}
+              {draw.next.at ? `${formatDate(draw.next.at)}, ${formatTime(draw.next.at)}` : "Hora por confirmar"}
             </li>
             <li className="flex items-center gap-2">
               <MapPin aria-hidden />
-              {draw.next.courts?.name ?? "Pista por confirmar"}
+              {[draw.next.court ?? "Pista por confirmar", tournament.clubs?.name].filter(Boolean).join(", ")}
             </li>
           </ul>
+          {(draw.ifWins || draw.ifLoses) && (
+            <dl className="mt-4 grid gap-2 border-t border-white/20 pt-4 text-sm sm:grid-cols-2">
+              {[
+                { label: "Si ganáis", match: draw.ifWins },
+                { label: "Si perdéis", match: draw.ifLoses },
+              ].map(
+                ({ label, match }) =>
+                  match && (
+                    <div key={label}>
+                      <dt className="font-semibold">
+                        {label}: {match.title.toLowerCase()}
+                      </dt>
+                      <dd className="text-white/85">
+                        {match.at ? `${formatDate(match.at)}, ${formatTime(match.at)}` : "Hora por confirmar"}
+                        {match.court && `, ${match.court}`}
+                      </dd>
+                    </div>
+                  ),
+              )}
+            </dl>
+          )}
         </section>
       )}
 
@@ -139,9 +158,14 @@ async function RegistrationPanel({ registration }: { registration: MyRegistratio
               );
             })}
           </ol>
-          <Button asChild variant="outline" className="mt-5">
-            <Link href={`/torneos/${tournament.slug}/cuadros?categoria=${category.slug}`}>Ver el cuadro</Link>
-          </Button>
+          <div className="mt-5 flex flex-wrap gap-3">
+            <Button asChild variant="outline">
+              <Link href={`/torneos/${tournament.slug}/cuadros?categoria=${category.slug}`}>Ver el cuadro</Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link href={`/torneos/${tournament.slug}/horarios?categoria=${category.slug}`}>Ver los horarios</Link>
+            </Button>
+          </div>
         </section>
       )}
     </article>

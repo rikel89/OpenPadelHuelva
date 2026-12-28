@@ -30,6 +30,10 @@ export const competitionRulesSchema = z.strictObject({
   substitutions: z.enum(["never", "before_draw", "always_with_approval"]).optional(),
   minPairs: z.number().int().min(2).optional(),
   minAge: z.number().int().min(0).max(99).optional(),
+  /** Tiempo que un partido ocupa la pista al planificar. No limita cuánto dura en realidad. */
+  matchMinutes: z.number().int().min(15).max(300).optional(),
+  /** Descanso mínimo de un jugador entre dos partidos. Sin decidir, no se comprueba. */
+  restMinutes: z.number().int().min(0).max(600).optional(),
 });
 
 export type CompetitionRules = z.infer<typeof competitionRulesSchema>;
@@ -44,6 +48,8 @@ export const RULE_LABELS: Record<RuleKey, string> = {
   substitutions: "Sustitución de jugadores",
   minPairs: "Mínimo de parejas",
   minAge: "Edad mínima",
+  matchMinutes: "Duración prevista de los partidos",
+  restMinutes: "Descanso mínimo entre partidos",
 };
 
 export class UndefinedRulesError extends Error {

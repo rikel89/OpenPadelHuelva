@@ -87,7 +87,7 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
 
       {undecided.length > 0 && (
         <section className="mt-6 rounded-lg border-l-4 border-blue bg-accent p-5">
-          <h2 className="title text-2xl">Reglas por decidir antes del sorteo</h2>
+          <h2 className="title text-2xl">Reglas por decidir</h2>
           <ul className="mt-2 list-inside list-disc text-sm sm:columns-2 lg:columns-3">
             {undecided.map((key) => (
               <li key={key}>{RULE_LABELS[key]}</li>

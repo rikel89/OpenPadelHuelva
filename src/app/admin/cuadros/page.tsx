@@ -129,6 +129,14 @@ async function CategoryDraw({
           {confirmed.length === 1 ? "1 pareja confirmada" : `${confirmed.length} parejas confirmadas`}
         </p>
       </div>
+      {draw && (
+        <Link
+          href={`/admin/horarios?${path.split("?")[1]}`}
+          className="mt-2 inline-block text-sm text-blue underline underline-offset-4"
+        >
+          Asignar pistas y horas
+        </Link>
+      )}
       {isDraft && (
         <p className="mt-2 max-w-prose text-sm text-muted-foreground">
           {category.publishedId

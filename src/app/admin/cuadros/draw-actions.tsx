@@ -40,7 +40,7 @@ export function DrawActions({
         {
           key: "redraw",
           label: "Repetir sorteo",
-          confirm: "Este borrador se pierde, también los cambios hechos a mano.",
+          confirm: "Este borrador se pierde, también los cambios hechos a mano. Las horas y pistas se mantienen.",
           run: draw,
         },
         {

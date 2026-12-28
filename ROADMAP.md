@@ -34,7 +34,8 @@
 - [x] Motor: sorteo reproducible, BYE, absoluto y consolación
 - [x] Borrador, ajuste manual y publicación
 - [x] Cuadro con cuartos en el centro, absoluto a la derecha y consolación a la izquierda
-- [ ] Pistas y horarios con detección de conflictos de pista y de jugador
+- [x] Pistas de cada sede, y horarios con detección de conflictos de pista, de jugador y entre rondas
+- [x] Planificación por día en el panel, horarios en la web y en el área del jugador
 - [x] Resultados por sets, abandono e incomparecencia
 - [x] Avance automático y corrección controlada de los partidos afectados
 - [ ] Actualización en directo con Supabase Realtime

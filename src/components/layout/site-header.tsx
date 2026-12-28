@@ -29,7 +29,7 @@ export async function SiteHeader() {
             </NavLink>
           )}
         </nav>
-        <Button asChild variant="ghost-dark" className="px-3">
+        <Button asChild variant="ghost-dark" className="px-3 max-[380px]:px-1">
           <Link href={user ? "/mi" : "/acceso"}>
             <UserRound aria-hidden />
             {user ? "Mi competición" : "Entrar"}

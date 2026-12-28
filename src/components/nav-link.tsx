@@ -32,7 +32,7 @@ export function BottomNav({
             <NavLink
               href={item.href}
               exact={item.exact}
-              className="flex h-16 flex-col items-center justify-center gap-1 border-b-4 border-transparent text-xs text-muted-foreground aria-[current=page]:border-lime aria-[current=page]:font-semibold aria-[current=page]:text-blue [&_svg]:size-5"
+              className="flex h-16 flex-col items-center justify-center gap-1 border-b-4 border-transparent text-xs max-[400px]:text-[0.6875rem] max-[400px]:tracking-tight text-muted-foreground aria-[current=page]:border-lime aria-[current=page]:font-semibold aria-[current=page]:text-blue [&_svg]:size-5"
             >
               {item.icon}
               {item.label}

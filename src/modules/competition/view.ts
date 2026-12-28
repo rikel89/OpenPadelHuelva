@@ -1,4 +1,4 @@
-import { compareMatches, type BracketKind, type MatchState, type SlotState } from "./bracket";
+import { compareMatches, type BracketKind, type MatchNode, type MatchState, type SlotState } from "./bracket";
 import { roundName } from "./rounds";
 
 const SINGULAR: Record<string, string> = {
@@ -43,5 +43,37 @@ export function slotText(
   const place = round === total ? label : `${label} ${position}`;
   return `${slot.from.as === "winner" ? "Ganador" : "Perdedor"} de ${place}`;
 }
+
+/** "Cuartos 1", "Semifinal 2" o "Final"; los de consolación lo indican. */
+export function matchTitle({ node }: MatchState, states: readonly MatchState[]): string {
+  const total = Math.max(...states.filter((s) => s.node.bracket === node.bracket).map((s) => s.node.round));
+  const name = roundName(node.round, total);
+  const title = node.round === total ? name : `${name === "Semifinales" ? "Semifinal" : name} ${node.position}`;
+  return node.bracket === "consolation" ? `${title} de consolación` : title;
+}
+
+/** Próximo partido de una pareja y a cuál iría si gana o si pierde. */
+export function pairPath(states: readonly MatchState[], registrationId: string) {
+  const mine = states
+    .filter(({ a, b, status }) =>
+      status !== "bye" && [a, b].some((slot) => slot.kind === "pair" && slot.id === registrationId),
+    )
+    .sort((a, b) => compareMatches(a.node, b.node));
+  const next = mine.find(({ status }) => status !== "finished") ?? null;
+  // Un pase sin rival lleva directamente a la ronda siguiente.
+  const follow = (target: MatchNode["winnerTo"]): MatchState | null => {
+    const state = states.find(({ node }) => node.id === target?.matchId);
+    if (!state || state.status === "void") return null;
+    return hasRival(state, target!.slot) ? state : follow(state.node.winnerTo);
+  };
+  return {
+    next,
+    current: next ?? mine.at(-1) ?? null,
+    ifWins: next && follow(next.node.winnerTo),
+    ifLoses: next?.consolationFor.includes(registrationId) ? follow(next.node.loserTo) : null,
+  };
+}
+
+const hasRival = ({ a, b }: MatchState, slot: 1 | 2) => (slot === 1 ? b : a).kind !== "empty";
 
 export const OUTCOME_LABEL = { retirement: "Abandono", walkover: "No presentados" } as const;

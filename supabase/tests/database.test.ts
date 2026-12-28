@@ -360,6 +360,26 @@ describe("sorteos y resultados", () => {
     await rejected(() => saveDraft(tc), "draw_has_results");
   });
 
+  it("al repetir el sorteo se mantienen las horas si el cuadro tiene la misma forma", async () => {
+    const tc = await category(ENERO, "quinta-masculina");
+    const times = (drawId: string) =>
+      db
+        .query(
+          `select bracket, round, position, scheduled_at, court_id, status from public.matches
+            where draw_id = $1 order by bracket, round, position`,
+          [drawId],
+        )
+        .then(({ rows }) => rows);
+    const published = await one("select id from public.draws where tournament_category_id = $1", [tc]);
+    const before = await times(published);
+    expect(before.every(({ scheduled_at }) => scheduled_at !== null)).toBe(true);
+    const draft = await saveDraft(tc);
+    expect(await times(draft)).toEqual(before);
+    await db.query("update public.tournament_categories set capacity = 16 where id = $1", [tc]);
+    await register(tc, [await player(), await player()]);
+    expect((await times(await saveDraft(tc))).some(({ scheduled_at }) => scheduled_at !== null)).toBe(false);
+  });
+
   it("un borrador no se ve en la web, y se puede descartar", async () => {
     const drawId = await saveDraft(await category(ENERO, "cuarta-masculina"));
     for (const [user, visible] of [[null, 0], [JUGADOR, 0], [ADMIN, 1]] as const) {
@@ -386,6 +406,106 @@ describe("sorteos y resultados", () => {
         await expect(db.query(`select public.${call}`)).rejects.toThrow("permission denied");
         await db.query("rollback to rol");
       }
+    }
+  });
+});
+
+describe("pistas y horarios", () => {
+  const CLUB = "c0000000-0000-4000-8000-000000000001";
+  const version = () => one<number>("select schedule_version from public.tournaments where id = $1", [ENERO]);
+  const court = (name: string) => one("select id from public.courts where club_id = $1 and name = $2", [CLUB, name]);
+  const match = (bracket: string, round: number, position = 1) =>
+    one(
+      `select m.id from public.matches m join public.draws d on d.id = m.draw_id
+        where d.status = 'published' and m.bracket = $1::public.bracket_kind and m.round = $2 and m.position = $3`,
+      [bracket, round, position],
+    );
+  const schedule = async (
+    changes: { match_id: string; scheduled_at: string | null; court_id: string | null }[],
+    expected?: number,
+    tournament = ENERO,
+  ) =>
+    db.query("select public.save_match_schedule($1, $2, $3, $4)", [
+      tournament, expected ?? (await version()), ADMIN, JSON.stringify(changes),
+    ]);
+  const row = async (id: string) =>
+    (await db.query("select status, scheduled_at, court_id from public.matches where id = $1", [id])).rows[0];
+  const rejected = async (run: () => Promise<unknown>, message: string) => {
+    await db.query("savepoint s");
+    await expect(run()).rejects.toThrow(message);
+    await db.query("rollback to s");
+  };
+  const AT = "2027-01-23T19:00:00Z";
+
+  it("pone, cambia y quita hora y pista, y anota cada cambio sin tocar el registro del torneo", async () => {
+    const [final, pista] = [await match("main", 3), await court("Pista 2")];
+    const logged = () => count("select 1 from public.audit_log where entity = 'tournaments'");
+    const before = await logged();
+    await schedule([{ match_id: final, scheduled_at: AT, court_id: pista }]);
+    expect(await row(final)).toEqual({ status: "scheduled", scheduled_at: new Date(AT), court_id: pista });
+    await schedule([{ match_id: final, scheduled_at: null, court_id: null }]);
+    expect(await row(final)).toEqual({ status: "pending", scheduled_at: null, court_id: null });
+    expect(await logged()).toBe(before);
+    const log = await one<{ old: object; new: object }>(
+      "select changes from public.audit_log where action = 'schedule' and entity_id = $1 order by id desc limit 1",
+      [final],
+    );
+    expect(log.old).toMatchObject({ court_id: pista });
+    expect(log.new).toEqual({ court_id: null, scheduled_at: null });
+  });
+
+  it("no pisa el horario que otra persona ha cambiado, ni guarda a medias", async () => {
+    const final = await match("main", 3);
+    const change = { match_id: final, scheduled_at: AT, court_id: null };
+    const seen = await version();
+    await schedule([change]);
+    await rejected(() => schedule([change], seen), "schedule_changed");
+    await rejected(() => schedule([change, { ...change, match_id: randomUUID() }]), "schedule_changed");
+    await rejected(() => schedule([change], 1, PRIMAVERA), "schedule_changed");
+    await db.query("update public.matches set status = 'cancelled' where id = $1", [final]);
+    await rejected(() => schedule([change]), "schedule_changed");
+  });
+
+  it("solo admite pistas disponibles de la sede, y una pista necesita hora", async () => {
+    const [first, final] = [await match("main", 1), await match("main", 3)];
+    const [one1, two] = [await court("Pista 1"), await court("Pista 2")];
+    await db.query("update public.courts set is_active = false where id in ($1, $2)", [one1, two]);
+    await rejected(() => schedule([{ match_id: final, scheduled_at: AT, court_id: two }]), "court_not_available");
+    // Donde ya estaba, se mantiene al cambiar la hora.
+    await schedule([{ match_id: first, scheduled_at: AT, court_id: one1 }]);
+    const other = await one("insert into public.clubs (name, city) values ('Otra', 'Huelva') returning id");
+    const foreign = await one("insert into public.courts (club_id, name) values ($1, 'Pista 1') returning id", [other]);
+    await rejected(() => schedule([{ match_id: final, scheduled_at: AT, court_id: foreign }]), "court_not_available");
+    const three = await court("Pista 3");
+    await rejected(() => schedule([{ match_id: final, scheduled_at: null, court_id: three }]), "court_not_available");
+  });
+
+  it("guarda la lista de pistas, permite intercambiar nombres y no borra las que tienen partidos", async () => {
+    const list = async () =>
+      (await db.query("select id, name, is_active from public.courts where club_id = $1 order by sort_order", [CLUB])).rows;
+    const save = (rows: object[]) =>
+      db.query("select public.save_club_courts($1, $2)", [CLUB, JSON.stringify(rows)]);
+    await actAs(ADMIN);
+    const [a, b, c, d] = await list();
+    await save([{ ...a, name: b.name }, { ...b, name: a.name }, c, { ...d, is_active: false }, { id: null, name: "Central", is_active: true }]);
+    const saved = await list();
+    expect(saved.map(({ name }) => name)).toEqual(["Pista 2", "Pista 1", "Pista 3", "Pista 4", "Central"]);
+    expect(saved[3].is_active).toBe(false);
+    await rejected(() => save(saved.slice(1)), "court_in_use");
+    await save(saved.slice(0, 4));
+    expect(await list()).toHaveLength(4);
+    await actAs(JUGADOR);
+    await rejected(() => save([]), "not_admin");
+  });
+
+  it("solo el servidor puede guardar horarios", async () => {
+    for (const user of [null, JUGADOR, ADMIN]) {
+      await db.query("savepoint rol");
+      await actAs(user);
+      await expect(
+        db.query("select public.save_match_schedule($1, 1, null, '[]')", [ENERO]),
+      ).rejects.toThrow("permission denied");
+      await db.query("rollback to rol");
     }
   });
 });
