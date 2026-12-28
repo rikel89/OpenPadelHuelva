@@ -21,6 +21,11 @@ export default function PrivacyPage() {
         Los datos de contacto y la fecha de nacimiento solo los ven la organización y cada jugador en su cuenta.
         A otras personas se les muestra únicamente el nombre y la inicial del apellido.
       </p>
+      <h2 className="title mt-10 text-3xl">Cómo se paga</h2>
+      <p className="mt-3 leading-relaxed">
+        El pago se hace en la página de Stripe, que recibe los datos de la tarjeta y el correo de quien paga.
+        Aquí solo se guardan el importe, la fecha y el identificador del pago.
+      </p>
     </article>
   );
 }

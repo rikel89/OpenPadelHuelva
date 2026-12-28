@@ -65,6 +65,11 @@ export default async function AdminRegistrationsPage({
                           Los datos enviados no coinciden con el perfil
                         </span>
                       )}
+                      {row.close_reason === "paid_without_place" && (
+                        <span className="mt-1 block text-xs font-semibold text-destructive">
+                          Pagada sin plaza: el cobro llegó tarde y hay que resolverlo con la pareja
+                        </span>
+                      )}
                       {row.notes && (
                         <span className="mt-1 block max-w-prose whitespace-pre-line break-words text-xs text-muted-foreground">
                           {row.notes}

@@ -5,6 +5,7 @@ export function proxy(request: NextRequest) {
   return updateSession(request);
 }
 
+// Los avisos de Stripe no llevan sesión: se comprueban por su firma.
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|manifest.webmanifest|icons/|.*\\.(?:svg|png|jpg|webp|ico)$).*)"],
+  matcher: ["/((?!api/stripe/|_next/static|_next/image|manifest.webmanifest|icons/|.*\\.(?:svg|png|jpg|webp|ico)$).*)"],
 };

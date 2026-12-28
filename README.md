@@ -35,6 +35,22 @@ La web queda en http://127.0.0.1:3000. El acceso es por enlace: escribe uno de e
 | `npx supabase migration up` | Aplica las migraciones nuevas sin borrar los datos locales |
 | `npm run db:types` | Regenera los tipos tras una migración |
 
+## Probar el pago con Stripe
+
+Con claves de prueba no se mueve dinero real. Necesitas una cuenta de Stripe y su [herramienta de terminal](https://docs.stripe.com/cli/install), versión 1.51 o posterior.
+
+1. Copia la clave secreta de prueba (`sk_test_...`) en `STRIPE_SECRET_KEY`, dentro de `.env.local`.
+2. Ejecuta `stripe login` una vez. Después, con la web en marcha, deja abierto en otra terminal:
+
+   ```bash
+   stripe listen --events checkout.session.completed,checkout.session.expired,checkout.session.async_payment_succeeded,checkout.session.async_payment_failed --forward-to http://127.0.0.1:3000/api/stripe/webhook
+   ```
+
+3. Copia el `whsec_...` que muestra en `STRIPE_WEBHOOK_SECRET` y reinicia la web.
+4. Paga con la tarjeta 4242 4242 4242 4242, una fecha futura y cualquier CVC.
+
+En producción, crea en Stripe un destino de avisos (webhook) hacia `https://tu-dominio/api/stripe/webhook` con esos mismos cuatro eventos y usa su propia clave.
+
 ## Conectar un proyecto real de Supabase
 
 1. `npx supabase link` y `npx supabase db push`. Los datos de demostración no se suben.

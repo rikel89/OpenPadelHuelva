@@ -22,8 +22,9 @@
 - [x] Formulario de inscripción de la pareja
 - [x] Función transaccional de alta: cancela antes las reservas caducadas, reutiliza perfiles y no revela si existen
 - [x] Página de la reserva, con cuenta atrás y opción de liberar la plaza
-- [ ] Stripe Checkout con tarjeta y Bizum, en `inscripcion/[token]/payment-step.tsx`
-- [ ] Webhook verificado e idempotente, incluido el pago fuera de plazo
+- [x] Stripe Checkout con tarjeta
+- [ ] Bizum, cuando Stripe lo apruebe: se añade en `modules/payments/checkout.ts`
+- [x] Webhook verificado e idempotente, incluido el pago fuera de plazo
 - [ ] Cobros manuales y devoluciones, con registro de cambios
 - [ ] Ficha de jugador, corrección de datos y revisión de discrepancias
 - [ ] Área del jugador: parejas inscritas, cartel, premios y normativa

@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { today } from "@/lib/dates";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { closeCheckout } from "@/modules/payments/close-checkout";
 import { resolveRules } from "@/modules/competition/rules";
 import { publicDisplayName, type PlayerInput } from "@/modules/players/schema";
 import { formError, invalidForm, type FormState } from "@/modules/tournaments/form-state";
@@ -106,25 +107,52 @@ export async function registerPair(slug: string, _: FormState, formData: FormDat
   redirect(`/inscripcion/${result.data}`);
 }
 
+const RELEASE_FAILED = formError("No se ha podido liberar la plaza. Vuelve a intentarlo en unos minutos.");
+
 /**
  * Libera la plaza de una reserva sin pagar. Quien tiene el enlace de la reserva puede hacerlo.
- * Al añadir Stripe, antes hay que anular la sesión de pago abierta.
+ * Antes anula la página de pago abierta, para que nadie pague una plaza que ya no tiene.
  */
 export async function releasePlace(token: string): Promise<FormState> {
   if (!z.uuid().safeParse(token).success) return formError("Esta reserva no existe.");
-  const { data, error } = await createAdminClient()
+  const supabase = createAdminClient();
+  const { data, error } = await supabase
     .from("registrations")
-    .update({ status: "cancelled", closed_at: new Date().toISOString(), close_reason: "released" })
+    .select(
+      `tournament_category_id, tournament_categories (tournaments (slug)),
+       payments (status, stripe_checkout_session_id)`,
+    )
     .eq("access_token", token)
-    .eq("status", "pending_payment")
-    .select("tournament_category_id, tournament_categories (tournaments (slug))")
     .maybeSingle();
   if (error) {
     console.error("releasePlace", error.code, error.message);
-    return formError("No se ha podido liberar la plaza. Vuelve a intentarlo en unos minutos.");
+    return RELEASE_FAILED;
   }
+  if (!data) return formError("Esta reserva no existe.");
+
+  const sessionId = data.payments.find(
+    (payment) => payment.status === "pending" && payment.stripe_checkout_session_id,
+  )?.stripe_checkout_session_id;
+  if (sessionId) {
+    try {
+      const closed = await closeCheckout(sessionId);
+      if (!closed) return formError("El pago de esta reserva ya se ha enviado, así que no se puede liberar.");
+    } catch (cause) {
+      console.error("releasePlace", cause instanceof Error ? cause.message : cause);
+      return RELEASE_FAILED;
+    }
+  }
+
+  const released = await supabase.rpc("release_registration", {
+    p_token: token,
+    p_closed_session_id: sessionId ?? undefined,
+  });
   revalidatePath("/", "layout");
-  if (!data) return formError("Esta reserva ya no está pendiente de pago.");
+  if (released.error) {
+    console.error("releasePlace", released.error.code, released.error.message);
+    return RELEASE_FAILED;
+  }
+  if (!released.data) return formError("Esta reserva ya no está pendiente de pago.");
   redirect(
     `/torneos/${data.tournament_categories.tournaments.slug}/inscripcion?categoria=${data.tournament_category_id}`,
   );

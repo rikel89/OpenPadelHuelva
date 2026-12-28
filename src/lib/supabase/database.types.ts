@@ -185,14 +185,14 @@ isOneToOne: false
                   ]
                 },"payments": {
                   Row: {
-                    "amount_cents": number,"created_at": string,"currency": string,"id": string,"method": Database["public"]['Enums']["payment_method"],"notes": string | null,"paid_at": string | null,"recorded_by": string | null,"refunded_cents": number,"registration_id": string,"status": Database["public"]['Enums']["payment_status"],"stripe_checkout_session_id": string | null,"stripe_payment_intent_id": string | null,"updated_at": string
+                    "amount_cents": number,"created_at": string,"currency": string,"expires_at": string | null,"id": string,"method": Database["public"]['Enums']["payment_method"],"notes": string | null,"paid_at": string | null,"recorded_by": string | null,"refunded_cents": number,"registration_id": string,"status": Database["public"]['Enums']["payment_status"],"stripe_checkout_session_id": string | null,"stripe_payment_intent_id": string | null,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount_cents": number,"created_at"?: string,"currency"?: string,"id"?: string,"method": Database["public"]['Enums']["payment_method"],"notes"?: string | null,"paid_at"?: string | null,"recorded_by"?: string | null,"refunded_cents"?: number,"registration_id": string,"status"?: Database["public"]['Enums']["payment_status"],"stripe_checkout_session_id"?: string | null,"stripe_payment_intent_id"?: string | null,"updated_at"?: string
+                    "amount_cents": number,"created_at"?: string,"currency"?: string,"expires_at"?: string | null,"id"?: string,"method": Database["public"]['Enums']["payment_method"],"notes"?: string | null,"paid_at"?: string | null,"recorded_by"?: string | null,"refunded_cents"?: number,"registration_id": string,"status"?: Database["public"]['Enums']["payment_status"],"stripe_checkout_session_id"?: string | null,"stripe_payment_intent_id"?: string | null,"updated_at"?: string
                   }
                   Update: {
-                    "amount_cents"?: number,"created_at"?: string,"currency"?: string,"id"?: string,"method"?: Database["public"]['Enums']["payment_method"],"notes"?: string | null,"paid_at"?: string | null,"recorded_by"?: string | null,"refunded_cents"?: number,"registration_id"?: string,"status"?: Database["public"]['Enums']["payment_status"],"stripe_checkout_session_id"?: string | null,"stripe_payment_intent_id"?: string | null,"updated_at"?: string
+                    "amount_cents"?: number,"created_at"?: string,"currency"?: string,"expires_at"?: string | null,"id"?: string,"method"?: Database["public"]['Enums']["payment_method"],"notes"?: string | null,"paid_at"?: string | null,"recorded_by"?: string | null,"refunded_cents"?: number,"registration_id"?: string,"status"?: Database["public"]['Enums']["payment_status"],"stripe_checkout_session_id"?: string | null,"stripe_payment_intent_id"?: string | null,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -475,14 +475,25 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "create_pair_registration":
+            "apply_stripe_checkout_event":
+{ Args: { "p_amount_cents": number,"p_currency": string,"p_event_id": string,"p_event_type": string,"p_paid": boolean,"p_payment_intent_id": string,"p_session_id": string }; Returns: string
+                           },
+"create_pair_registration":
 { Args: { "p_consents": Json,"p_expected_price_cents": number,"p_idempotency_key": string,"p_notes"?: string,"p_players": Json,"p_tournament_category_id": string }; Returns: string
                            },
 "delete_draft_tournament":
 { Args: { "p_tournament_id": string }; Returns: undefined
                            },
+"release_registration":
+{ Args: { "p_closed_session_id"?: string,"p_token": string }; Returns: boolean
+                           },
 "save_tournament_categories":
 { Args: { "p_categories": Json,"p_tournament_id": string }; Returns: undefined
+                           },
+"start_stripe_payment":
+{ Args: { "p_token": string }; Returns: {
+              "amount_cents": number,"expires_at": string,"payment_id": string,"session_id": string
+            }[]
                            },
 "tournament_availability":
 { Args: { "p_tournament_id": string }; Returns: {

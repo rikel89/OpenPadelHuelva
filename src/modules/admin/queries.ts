@@ -77,7 +77,7 @@ export async function listRegistrations(tournamentId: string) {
     supabase
       .from("registrations")
       .select(
-        `id, reference, status, price_cents, created_at, hold_expires_at, notes,
+        `id, reference, status, price_cents, created_at, hold_expires_at, close_reason, notes,
          registration_submissions (needs_review),
          tournament_categories!inner (tournament_id, categories (short_name)),
          payments (method, status)`,

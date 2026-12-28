@@ -13,7 +13,7 @@ export async function getRegistrationByToken(token: string) {
   const { data, error } = await createAdminClient()
     .from("registrations")
     .select(
-      `reference, status, price_cents, hold_expires_at,
+      `reference, status, price_cents, hold_expires_at, close_reason,
        registration_submissions (slot, submitted),
        tournament_categories (id, categories (name),
          tournaments (slug, name, starts_on, ends_on, clubs (name, city)))`,

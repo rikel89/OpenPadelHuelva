@@ -568,6 +568,185 @@ describe("inscripción de parejas", () => {
   });
 });
 
+describe("pago con Stripe", () => {
+  const HOLD = { status: "pending_payment", hold: "35 minutes" };
+  type Started = { payment_id: string; amount_cents: number; session_id: string | null; expires_at: Date };
+  const tokenOf = (id: string) => one("select access_token from public.registrations where id = $1", [id]);
+  const start = async (token: string): Promise<Started> =>
+    (await db.query("select * from public.start_stripe_payment($1)", [token])).rows[0];
+  const release = (token: string, session: string | null = null) =>
+    one<boolean>("select public.release_registration($1, $2)", [token, session]);
+  const notify = (session: string, { paid = true, amount = 4000, currency = "eur", event = randomUUID() } = {}) =>
+    one("select public.apply_stripe_checkout_event($1, 'checkout.session.completed', $2, $3, $4, $5, $6)", [
+      event,
+      session,
+      paid,
+      paid ? `pi_${session}` : null,
+      amount,
+      currency,
+    ]);
+  const state = async (id: string) =>
+    (await db.query("select status, close_reason from public.registrations where id = $1", [id])).rows[0];
+  const minutesLeft = (id: string) =>
+    one<number>("select round(extract(epoch from hold_expires_at - now()) / 60)::int from public.registrations where id = $1", [id]);
+  const expire = (id: string) =>
+    db.query("update public.registrations set hold_expires_at = now() - interval '1 minute' where id = $1", [id]);
+
+  /** Reserva con la página de pago ya abierta en Stripe. */
+  async function checkout(tc: string, players?: string[]) {
+    const id = await register(tc, players ?? [await player(), await player()], HOLD);
+    const token = await tokenOf(id);
+    const payment = await start(token);
+    const session = `cs_${randomUUID()}`;
+    await db.query("update public.payments set stripe_checkout_session_id = $2 where id = $1", [payment.payment_id, session]);
+    return { id, token, payment, session };
+  }
+
+  it("la página de pago caduca antes que la plaza, y repetir no abre otro cobro", async () => {
+    const { id, token, payment, session } = await checkout(await category(PRIMAVERA));
+    expect(payment).toMatchObject({ amount_cents: 4000, session_id: null });
+    expect(await minutesLeft(id)).toBe(35);
+    expect(await start(token)).toEqual({ ...payment, session_id: session });
+    expect(await minutesLeft(id)).toBe(35);
+    const margin = "select extract(epoch from hold_expires_at - $2::timestamptz)::int from public.registrations where id = $1";
+    expect(await one<number>(margin, [id, payment.expires_at])).toBeGreaterThanOrEqual(120);
+  });
+
+  it("si queda poca reserva la alarga una sola vez, para cumplir el mínimo de Stripe", async () => {
+    const id = await register(await category(PRIMAVERA), [await player(), await player()], { ...HOLD, hold: "5 minutes" });
+    const token = await tokenOf(id);
+    await start(token);
+    expect(await minutesLeft(id)).toBe(34);
+    await db.query("update public.registrations set hold_expires_at = now() + interval '3 minutes' where id = $1", [id]);
+    await db.query("update public.payments set stripe_checkout_session_id = 'cs_x' where registration_id = $1", [id]);
+    await start(token);
+    expect(await minutesLeft(id)).toBe(3);
+  });
+
+  it("si Stripe no llegó a abrir la página, prepara un pago nuevo", async () => {
+    const id = await register(await category(PRIMAVERA), [await player(), await player()], HOLD);
+    const token = await tokenOf(id);
+    const first = await start(token);
+    await db.query("update public.payments set expires_at = now() + interval '20 minutes' where id = $1", [first.payment_id]);
+    expect((await start(token)).payment_id).not.toBe(first.payment_id);
+    expect(await one("select status from public.payments where id = $1", [first.payment_id])).toBe("failed");
+  });
+
+  it("no se paga una reserva caducada, confirmada o de un torneo que ya no está publicado", async () => {
+    const tc = await category(PRIMAVERA);
+    const expired = await register(tc, [await player(), await player()], { ...HOLD, hold: "-1 minute" });
+    const confirmed = await register(tc, [await player(), await player()]);
+    const live = await register(tc, [await player(), await player()], HOLD);
+    await db.query("update public.tournaments set status = 'cancelled' where id = $1", [PRIMAVERA]);
+    for (const token of [await tokenOf(expired), await tokenOf(confirmed), await tokenOf(live), randomUUID()]) {
+      await db.query("savepoint s");
+      await expect(start(token)).rejects.toThrow("payment_not_available");
+      await db.query("rollback to s");
+    }
+  });
+
+  it("el aviso del cobro confirma una sola vez, aunque llegue repetido", async () => {
+    const { id, session } = await checkout(await category(PRIMAVERA));
+    const event = randomUUID();
+    expect(await notify(session, { event })).toBe("confirmed");
+    expect(await notify(session, { event })).toBe("duplicate");
+    expect(await notify(session)).toBe("already_paid");
+    // Un aviso atrasado de caducidad no deshace el cobro.
+    expect(await notify(session, { paid: false })).toBe("closed");
+    expect(await state(id)).toEqual({ status: "confirmed", close_reason: null });
+    const { rows } = await db.query(
+      "select status, stripe_payment_intent_id, paid_at is not null as dated from public.payments where registration_id = $1",
+      [id],
+    );
+    expect(rows).toEqual([{ status: "succeeded", stripe_payment_intent_id: `pi_${session}`, dated: true }]);
+  });
+
+  it("un importe o una moneda distintos no confirman, y el aviso se podrá repetir", async () => {
+    const { id, session } = await checkout(await category(PRIMAVERA));
+    const event = randomUUID();
+    for (const wrong of [{ amount: 100 }, { currency: "usd" }]) {
+      await db.query("savepoint s");
+      await expect(notify(session, { event, ...wrong })).rejects.toThrow("amount_mismatch");
+      await db.query("rollback to s");
+    }
+    expect(await state(id)).toMatchObject({ status: "pending_payment" });
+    expect(await notify(session, { event })).toBe("confirmed");
+  });
+
+  it("una página de pago caducada no confirma, y un cobro ajeno se ignora", async () => {
+    const { id, session } = await checkout(await category(PRIMAVERA));
+    expect(await notify(session, { paid: false })).toBe("closed");
+    expect(await notify("cs_de_otra_web")).toBe("unknown_session");
+    expect(await state(id)).toMatchObject({ status: "pending_payment" });
+  });
+
+  it("un pago tardío confirma si aún hay plaza", async () => {
+    const tc = await category(PRIMAVERA);
+    const pending = await checkout(tc);
+    const cancelled = await checkout(tc);
+    await expire(pending.id);
+    await expire(cancelled.id);
+    await db.query(
+      "update public.registrations set status = 'cancelled', closed_at = now(), close_reason = 'hold_expired' where id = $1",
+      [cancelled.id],
+    );
+    for (const { id, session } of [pending, cancelled]) {
+      expect(await notify(session)).toBe("confirmed");
+      expect(await state(id)).toEqual({ status: "confirmed", close_reason: null });
+    }
+    expect(await count("select 1 from public.registration_players where registration_id = $1 and is_live", [cancelled.id])).toBe(2);
+  });
+
+  it("un pago tardío sin plaza se anota para revisar y no quita la plaza a nadie", async () => {
+    const tc = await category(PRIMAVERA);
+    const shared = await player();
+    const full = await checkout(tc);
+    const taken = await checkout(tc, [shared, await player()]);
+    const elsewhere = await checkout(await category(PRIMAVERA, "cuarta-masculina"), [await player(), shared]);
+    const released = await checkout(tc);
+    for (const { id } of [full, taken, elsewhere]) await expire(id);
+    await db.query(
+      "update public.registrations set status = 'cancelled', close_reason = 'hold_expired' where id = $1",
+      [taken.id],
+    );
+    await release(released.token, released.session);
+    // `shared` vuelve a inscribirse en la misma categoría, que además queda llena.
+    await register(tc, [shared, await player()]);
+    expect(await notify(taken.session)).toBe("paid_without_place");
+    expect(await notify(elsewhere.session)).toBe("paid_without_place");
+    await register(tc, [await player(), await player()]);
+    await db.query("update public.tournament_categories set capacity = 2 where id = $1", [tc]);
+    expect(await notify(full.session)).toBe("paid_without_place");
+    expect(await notify(released.session)).toBe("paid_without_place");
+    for (const { id } of [full, taken, elsewhere, released]) {
+      expect(await state(id)).toEqual({ status: "cancelled", close_reason: "paid_without_place" });
+      expect(await one("select status from public.payments where registration_id = $1", [id])).toBe("succeeded");
+    }
+  });
+
+  it("liberar la plaza exige haber anulado antes la página de pago", async () => {
+    const { id, token, session } = await checkout(await category(PRIMAVERA));
+    await db.query("savepoint s");
+    await expect(release(token)).rejects.toThrow("payment_open");
+    await db.query("rollback to s");
+    expect(await release(token, session)).toBe(true);
+    expect(await state(id)).toEqual({ status: "cancelled", close_reason: "released" });
+    expect(await one("select status from public.payments where registration_id = $1", [id])).toBe("expired");
+    expect(await release(token, session)).toBe(false);
+  });
+
+  it("solo el servidor puede usar las operaciones de pago", async () => {
+    for (const user of [null, JUGADOR, ADMIN]) {
+      for (const call of [() => start(randomUUID()), () => release(randomUUID()), () => notify("cs_x")]) {
+        await db.query("savepoint rol");
+        await actAs(user);
+        await expect(call()).rejects.toThrow("permission denied");
+        await db.query("rollback to rol");
+      }
+    }
+  });
+});
+
 describe("cuentas", () => {
   it("vincula al jugador solo cuando el correo está verificado", async () => {
     const id = await player();

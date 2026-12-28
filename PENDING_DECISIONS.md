@@ -25,9 +25,9 @@ El cuadro real aportado tiene 8 parejas: quienes pierden en cuartos juegan las s
 | Máximo de parejas | `capacity`, por torneo y categoría | Nada |
 | ¿Hay edad mínima, y a qué fecha se mide? ¿Qué autorización necesita un menor? | `minAge`, medida el día de la inscripción | Alta de menores de 18: se rechaza |
 | Política de cancelaciones y devoluciones | Sin definir | Devoluciones |
-| ¿Qué hacer si el pago llega con la reserva caducada y la categoría llena? | Sin definir | Webhook de Stripe |
+| ¿Qué hacer si el pago llega con la reserva caducada y ya no hay plaza? | Sin definir | Nada: se anota como «Pagada sin plaza» y lo resuelve la organización a mano |
 | ¿Cuánto se conservan los datos de quien reservó y no pagó? | Sin definir | Borrado de esos datos |
-| Duración de la reserva mientras se paga | `hold_minutes`, 35 por ahora | Nada |
+| Duración de la reserva mientras se paga | `hold_minutes`, 35 por ahora. Al abrir el pago puede alargarse una vez, hasta 34 minutos más, por el mínimo de Stripe | Nada |
 
 ## Identidad y privacidad
 
