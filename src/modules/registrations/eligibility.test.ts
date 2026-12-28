@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pairProblem, registrationWindow } from "./eligibility";
+import { ageProblem, isHoldExpired, pairProblem, registrationWindow } from "./eligibility";
 
 const window = {
   tournamentStatus: "published",
@@ -39,5 +39,29 @@ describe("pareja de dos personas distintas", () => {
   it("acepta a dos familiares con los mismos apellidos", () => {
     const sister = { ...ana, email: "eva@example.com", firstName: "Eva" };
     expect(pairProblem(ana, sister)).toBeNull();
+  });
+});
+
+describe("edad", () => {
+  const today = "2026-12-28";
+
+  it("sin edad mínima decidida solo admite a mayores de edad", () => {
+    expect(ageProblem("2008-12-28", today, {})).toBeNull();
+    expect(ageProblem("2008-12-29", today, {})).toEqual({ minAge: 18, decided: false });
+  });
+
+  it("aplica la edad mínima que fije la organización", () => {
+    expect(ageProblem("2010-12-28", today, { minAge: 16 })).toBeNull();
+    expect(ageProblem("2010-12-29", today, { minAge: 16 })).toEqual({ minAge: 16, decided: true });
+  });
+});
+
+describe("caducidad de la reserva", () => {
+  const hold = { status: "pending_payment", hold_expires_at: "2027-01-10T10:00:00Z" };
+
+  it("caduca en el instante indicado y solo si está sin pagar", () => {
+    expect(isHoldExpired(hold, new Date("2027-01-10T09:59:59Z"))).toBe(false);
+    expect(isHoldExpired(hold, new Date("2027-01-10T10:00:00Z"))).toBe(true);
+    expect(isHoldExpired({ ...hold, status: "confirmed" }, new Date("2027-01-11T10:00:00Z"))).toBe(false);
   });
 });

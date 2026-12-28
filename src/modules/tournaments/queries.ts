@@ -25,8 +25,8 @@ export async function getTournamentBySlug(slug: string) {
   const { data, error } = await supabase
     .from("tournaments")
     .select(
-      `${SUMMARY}, description, regulations, rules,
-       tournament_categories (id, price_cents, is_open, categories (name, short_name, sort_order)),
+      `${SUMMARY}, description, regulations, rules, hold_minutes,
+       tournament_categories (id, price_cents, is_open, rules, categories (name, short_name, sort_order)),
        tournament_prizes (id, title, bracket, sort_order),
        tournament_sponsors (sort_order, sponsors (id, name, website_url))`,
     )

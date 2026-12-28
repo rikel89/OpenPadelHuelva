@@ -5,6 +5,7 @@ import { EmptyState } from "@/components/states";
 import { TournamentList } from "@/components/tournament-list";
 import { TournamentMeta } from "@/components/tournament-meta";
 import { Button } from "@/components/ui/button";
+import { tournamentWindow } from "@/modules/registrations/eligibility";
 import {
   getAvailability,
   getTournamentBySlug,
@@ -63,6 +64,9 @@ export default async function HomePage() {
               className="mt-5"
               categories={detail.tournament_categories}
               availability={availability}
+              registerPath={
+                tournamentWindow(next, new Date()) === "open" ? `/torneos/${next.slug}/inscripcion` : undefined
+              }
             />
           ) : (
             <EmptyState

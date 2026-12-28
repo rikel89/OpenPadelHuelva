@@ -49,6 +49,9 @@ Además: `staff_members` (permisos), `stripe_events` (idempotencia del webhook) 
 
 - **Identidad del jugador:** el correo, normalizado y único. La cuenta se vincula al perfil solo cuando el correo está verificado. Si alguien inscribe a una persona existente con otros datos, se guardan aparte para revisión, sin sobrescribir ni avisar.
 - **Reservas:** ocupan plaza mientras `hold_expires_at` sea futuro. Caducan solas, sin tarea programada. El mínimo es 30 minutos porque es el de una sesión de Stripe Checkout.
+- **Alta de una pareja:** `create_pair_registration` hace todo en una transacción y solo la puede llamar el servidor con la clave secreta. Atiende las altas de un torneo de una en una y repetir el mismo envío devuelve la misma reserva.
+- **Página de la reserva:** se abre con `access_token`, un enlace secreto distinto del `id`, que puede ser público.
+- **Nombres con datos dudosos:** si los datos enviados no coinciden con el perfil, la pareja ve el nombre que se escribió. Con el del perfil se podría averiguar de quién es un correo.
 - **Aforo:** un trigger bloquea la fila de la categoría, de modo que dos altas simultáneas no comparten la última plaza.
 - **Cambios de aforo y categorías:** las plazas no bajan de las ocupadas y una categoría con inscripciones no se quita. Lo garantiza la base de datos, y el panel guarda todas las categorías de un torneo en una sola transacción.
 - **Estado del torneo:** los cambios posibles están en `modules/tournaments/status.ts`. Un torneo con inscripciones no vuelve a borrador, porque sus jugadores dejarían de verlo.
