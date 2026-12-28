@@ -3,7 +3,8 @@ import { z } from "zod";
 /**
  * Reglas deportivas configurables por torneo y, si hace falta, por categoría.
  *
- * Una clave ausente significa "sin decidir". Nunca se sustituye por un valor supuesto:
+ * Una clave que no está en el torneo, en la categoría ni en COMPANY_RULES está "sin decidir".
+ * Nunca se sustituye por un valor supuesto:
  * quien la necesite debe pedirla con `requireRules`, que falla indicando cuál falta.
  * Las opciones de cada regla son vocabulario, no una recomendación (ver PENDING_DECISIONS.md).
  */
@@ -50,9 +51,18 @@ export class UndefinedRulesError extends Error {
   }
 }
 
-/** Las reglas de la categoría sustituyen, clave a clave, a las del torneo. */
+/**
+ * Lo que la empresa ya ha decidido para todos sus torneos (28/12/2026). Un torneo o una
+ * categoría pueden cambiarlo; lo que no aparece aquí sigue sin decidir.
+ */
+export const COMPANY_RULES: CompetitionRules = {
+  minPairs: 8,
+};
+
+/** De menos a más prioridad, clave a clave: empresa, torneo y categoría. */
 export function resolveRules(tournament: unknown, category: unknown = {}): CompetitionRules {
   return {
+    ...COMPANY_RULES,
     ...competitionRulesSchema.parse(tournament),
     ...competitionRulesSchema.parse(category),
   };
