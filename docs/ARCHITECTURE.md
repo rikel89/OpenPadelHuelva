@@ -1,0 +1,60 @@
+# Arquitectura
+
+Una sola aplicación Next.js (App Router) sobre Supabase. Sin microservicios ni capas adicionales.
+
+```
+src/
+  app/            Rutas: (publica), acceso, auth/confirm, mi (jugador), admin
+  components/     brand (logotipo y pista), ui (shadcn), piezas compartidas
+  modules/        Dominio: auth, tournaments, registrations, players, competition, admin
+  lib/            Supabase, entorno, fechas, dinero
+supabase/         Migraciones, datos de demostración, plantilla de correo y pruebas SQL
+```
+
+## Principios
+
+1. **Las reglas son funciones puras.** `modules/competition` y `modules/registrations` no importan React, Next ni Supabase.
+2. **La base de datos garantiza lo que no puede fallar:** aforo, dos jugadores por pareja, jugador no repetido, solo confirmadas en el sorteo y permisos.
+3. **Una regla sin decidir no tiene valor por defecto.** `requireRules` falla e indica cuál falta. `matches` guarda a dónde avanzan ganador y perdedor como dato.
+4. **Todo cerrado por defecto.** Cada tabla tiene RLS y cada permiso se concede de forma explícita.
+
+## Modelo de entidades
+
+```mermaid
+erDiagram
+  players ||--|| player_private : "datos personales"
+  players ||--o{ registration_players : juega
+  registrations ||--|{ registration_players : "2 integrantes"
+  registrations ||--o{ payments : cobra
+  registrations ||--o{ registration_consents : acepta
+  registrations ||--o{ registration_submissions : "datos enviados"
+  tournaments ||--|{ tournament_categories : ofrece
+  categories ||--o{ tournament_categories : configura
+  tournament_categories ||--o{ registrations : recibe
+  tournaments ||--o{ tournament_prizes : premia
+  tournaments ||--o{ tournament_sponsors : patrocina
+  clubs ||--o{ courts : tiene
+  clubs ||--o{ tournaments : acoge
+  tournament_categories ||--o{ draws : sortea
+  draws ||--|{ draw_entries : incluye
+  registrations ||--o{ draw_entries : participa
+  draws ||--|{ matches : contiene
+  matches ||--o{ match_sets : puntua
+  courts ||--o{ matches : aloja
+```
+
+Además: `staff_members` (permisos), `stripe_events` (idempotencia del webhook) y `audit_log` (cambios relevantes).
+
+## Decisiones técnicas
+
+- **Identidad del jugador:** el correo, normalizado y único. La cuenta se vincula al perfil solo cuando el correo está verificado. Si alguien inscribe a una persona existente con otros datos, se guardan aparte para revisión, sin sobrescribir ni avisar.
+- **Reservas:** ocupan plaza mientras `hold_expires_at` sea futuro. Caducan solas, sin tarea programada. El mínimo es 30 minutos porque es el de una sesión de Stripe Checkout.
+- **Aforo:** un trigger bloquea la fila de la categoría, de modo que dos altas simultáneas no comparten la última plaza.
+- **Sustituciones:** cierran la fila anterior y crean otra. El histórico no se pierde.
+- **Acceso:** enlace por correo que se confirma con un botón. Así un antivirus de correo que visite el enlace no lo gasta.
+- **Permisos:** `proxy.ts` solo desvía a quien no ha entrado. `requireAdmin` valida en cada página y RLS lo repite en la base de datos.
+- **Escrituras sensibles:** inscripciones, pagos y resultados no se pueden modificar desde la API pública, ni siquiera con cuenta de administración. Pasarán por el servidor.
+
+## Diseño
+
+Azul `#003D91`, marino `#06172E`, lima `#CCFF00`, blanco y gris `#F2F5F9`. Barlow Condensed para titulares e Inter para el resto. La cabecera reproduce la imagen corporativa: pista azul, sombra de la valla y línea lima. La lima se usa sobre fondos oscuros o con texto marino, nunca como texto sobre blanco, porque no se leería.

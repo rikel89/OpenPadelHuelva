@@ -1,0 +1,54 @@
+import "server-only";
+import { createClient } from "@/lib/supabase/server";
+
+const SUMMARY =
+  "id, slug, name, status, starts_on, ends_on, registration_opens_at, registration_closes_at, clubs (name, city)" as const;
+
+/** Torneos visibles para quien consulta; los borradores solo llegan a administración. */
+export async function listTournaments() {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("tournaments")
+    .select(SUMMARY)
+    .order("starts_on", { ascending: true });
+  if (error) throw new Error("No se han podido cargar los torneos", { cause: error });
+  return data;
+}
+
+export async function listPublicTournaments() {
+  const tournaments = await listTournaments();
+  return tournaments.filter(({ status }) => status === "published" || status === "in_progress");
+}
+
+export async function getTournamentBySlug(slug: string) {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("tournaments")
+    .select(
+      `${SUMMARY}, description, regulations, rules,
+       tournament_categories (id, price_cents, is_open, categories (name, short_name, sort_order)),
+       tournament_prizes (id, title, bracket, sort_order),
+       tournament_sponsors (sort_order, sponsors (id, name, website_url))`,
+    )
+    .eq("slug", slug)
+    .maybeSingle();
+  if (error) throw new Error("No se ha podido cargar el torneo", { cause: error });
+  return data;
+}
+
+export async function getAvailability(tournamentId: string) {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("tournament_availability", {
+    p_tournament_id: tournamentId,
+  });
+  if (error) throw new Error("No se han podido cargar las plazas", { cause: error });
+  return new Map(data.map((row) => [row.tournament_category_id, row]));
+}
+
+/** Nombres de las parejas que la base de datos permite ver a quien consulta. */
+export async function getVisiblePairs(tournamentId: string) {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("visible_pairs", { p_tournament_id: tournamentId });
+  if (error) throw new Error("No se han podido cargar las parejas", { cause: error });
+  return new Map(data.map((row) => [row.registration_id, `${row.player_one} / ${row.player_two}`]));
+}

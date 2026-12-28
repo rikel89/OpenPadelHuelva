@@ -1,0 +1,164 @@
+import type { Metadata } from "next";
+import { EmptyState, OccupancyBar } from "@/components/states";
+import { TournamentPicker } from "@/components/tournament-picker";
+import { Badge } from "@/components/ui/badge";
+import { Table, TableBody, TableCell, TableHead, TableHeader } from "@/components/ui/table";
+import { formatDate, formatDateRange, formatTime } from "@/lib/dates";
+import { formatCents } from "@/lib/money";
+import { getDashboard } from "@/modules/admin/queries";
+import { selectTournament } from "@/modules/admin/select-tournament";
+import { requireAdmin } from "@/modules/auth/session";
+import { resolveRules, RULE_LABELS, undecidedRules } from "@/modules/competition/rules";
+import { TOURNAMENT_STATUS } from "@/modules/labels";
+import { getTournamentBySlug, listTournaments } from "@/modules/tournaments/queries";
+
+export const metadata: Metadata = { title: "Resumen" };
+
+export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
+  await requireAdmin();
+  const { torneo } = await searchParams;
+  const tournaments = await listTournaments();
+  const selected = selectTournament(
+    tournaments,
+    typeof torneo === "string" ? torneo : undefined,
+    new Date().toISOString().slice(0, 10),
+  );
+
+  if (!selected) {
+    return (
+      <EmptyState
+        title="Todavía no hay torneos"
+        description="Cuando exista el primer torneo, aquí verás sus inscripciones, cobros y partidos."
+      />
+    );
+  }
+
+  const [dashboard, detail] = await Promise.all([
+    getDashboard(selected.id),
+    getTournamentBySlug(selected.slug),
+  ]);
+  const status = TOURNAMENT_STATUS[selected.status];
+  const undecided = undecidedRules(resolveRules(detail?.rules ?? {}));
+
+  const stats = [
+    { label: "Parejas confirmadas", value: dashboard.confirmedPairs },
+    { label: "Jugadores", value: dashboard.confirmedPairs * 2 },
+    { label: "Pagos confirmados", value: dashboard.confirmedPayments },
+    { label: "Recaudación", value: formatCents(dashboard.revenueCents) },
+    { label: "Partidos jugados", value: `${dashboard.finishedMatches} de ${dashboard.matchCount}` },
+  ];
+
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <h1 className="headline text-5xl md:text-6xl">{selected.name}</h1>
+        <Badge variant={status.variant}>{status.text}</Badge>
+      </div>
+      <p className="mt-2 text-muted-foreground">
+        {formatDateRange(selected.starts_on, selected.ends_on)}
+      </p>
+      <TournamentPicker tournaments={tournaments} current={selected.slug} basePath="/admin" />
+
+      <dl className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border lg:grid-cols-5">
+        {stats.map((stat) => (
+          <div key={stat.label} className="flex flex-col-reverse justify-end bg-card p-4 last:col-span-2 lg:last:col-span-1">
+            <dt className="text-sm text-muted-foreground">{stat.label}</dt>
+            <dd className="title text-4xl tabular-nums">{stat.value}</dd>
+          </div>
+        ))}
+      </dl>
+
+      {undecided.length > 0 && (
+        <section className="mt-6 rounded-lg border-l-4 border-blue bg-accent p-5">
+          <h2 className="title text-2xl">Reglas por decidir antes del sorteo</h2>
+          <ul className="mt-2 list-inside list-disc text-sm sm:columns-2 lg:columns-3">
+            {undecided.map((key) => (
+              <li key={key}>{RULE_LABELS[key]}</li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section className="mt-10" aria-labelledby="ocupacion">
+        <h2 id="ocupacion" className="title mb-4 text-3xl">
+          Categorías
+        </h2>
+        {dashboard.categories.length > 0 ? (
+          <Table>
+            <TableHeader>
+              <tr>
+                <TableHead>Categoría</TableHead>
+                <TableHead>Confirmadas</TableHead>
+                <TableHead className="hidden sm:table-cell">Pagando ahora</TableHead>
+                <TableHead className="w-2/5">Ocupación</TableHead>
+              </tr>
+            </TableHeader>
+            <TableBody>
+              {dashboard.categories.map((row) => (
+                <tr key={row.id}>
+                  <TableCell className="font-semibold">{row.name}</TableCell>
+                  <TableCell className="tabular-nums">
+                    {row.confirmed} / {row.capacity}
+                  </TableCell>
+                  <TableCell className="hidden tabular-nums sm:table-cell">{row.held}</TableCell>
+                  <TableCell>
+                    <OccupancyBar taken={row.confirmed} capacity={row.capacity} />
+                  </TableCell>
+                </tr>
+              ))}
+            </TableBody>
+          </Table>
+        ) : (
+          <EmptyState title="Sin categorías" description="Este torneo aún no tiene categorías asignadas." />
+        )}
+      </section>
+
+      <section className="mt-10" aria-labelledby="partidos">
+        <h2 id="partidos" className="title mb-4 text-3xl">
+          Próximos partidos
+        </h2>
+        {dashboard.upcoming.length > 0 ? (
+          <Table>
+            <TableHeader>
+              <tr>
+                <TableHead>Hora</TableHead>
+                <TableHead>Partido</TableHead>
+                <TableHead className="hidden sm:table-cell">Categoría</TableHead>
+                <TableHead>Pista</TableHead>
+              </tr>
+            </TableHeader>
+            <TableBody>
+              {dashboard.upcoming.map((match) => (
+                <tr key={match.id}>
+                  <TableCell className="tabular-nums">
+                    {match.scheduledAt && (
+                      <>
+                        <span className="font-semibold">{formatTime(match.scheduledAt)}</span>
+                        <span className="block text-xs text-muted-foreground">
+                          {formatDate(match.scheduledAt)}
+                        </span>
+                      </>
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    <span className="block">{match.pairA}</span>
+                    <span className="block">{match.pairB}</span>
+                  </TableCell>
+                  <TableCell className="hidden sm:table-cell">{match.category}</TableCell>
+                  <TableCell>
+                    <Badge variant="info">{match.court}</Badge>
+                  </TableCell>
+                </tr>
+              ))}
+            </TableBody>
+          </Table>
+        ) : (
+          <EmptyState
+            title="No hay partidos programados"
+            description="Aparecerán aquí cuando se publique el cuadro y se asignen horarios."
+          />
+        )}
+      </section>
+    </>
+  );
+}

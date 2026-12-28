@@ -1,0 +1,141 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { CalendarDays, Check, LogOut, MapPin } from "lucide-react";
+import { CourtSurface } from "@/components/brand/court-surface";
+import { EmptyState } from "@/components/states";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { formatDate, formatDateRange, formatTime } from "@/lib/dates";
+import { cn } from "@/lib/utils";
+import { signOut } from "@/modules/auth/actions";
+import { requireUser } from "@/modules/auth/session";
+import { roundName } from "@/modules/competition/rounds";
+import { BRACKET_LABEL, REGISTRATION_STATUS } from "@/modules/labels";
+import {
+  getMyDraw,
+  getMyPlayer,
+  getMyRegistrations,
+  type MyRegistration,
+} from "@/modules/players/queries";
+
+export const metadata: Metadata = { title: "Mi competición" };
+
+export default async function PlayerPage() {
+  const user = await requireUser("/mi");
+  const player = await getMyPlayer(user.id);
+  const registrations = player ? await getMyRegistrations(player.player_id) : [];
+
+  return (
+    <>
+      <CourtSurface line={false}>
+        <div className="mx-auto flex max-w-3xl items-end justify-between gap-4 px-4 pb-16 pt-10 md:px-6">
+          <div>
+            <h1 className="headline text-6xl md:text-7xl">Mi competición</h1>
+            <p className="mt-3 text-white/85">{player ? `Hola, ${player.first_name}` : user.email}</p>
+            {user.isAdmin && (
+              <Button asChild className="mt-5">
+                <Link href="/admin">Ir a administración</Link>
+              </Button>
+            )}
+          </div>
+          <form action={signOut}>
+            <Button type="submit" variant="ghost-dark" size="icon" aria-label="Cerrar sesión">
+              <LogOut aria-hidden />
+            </Button>
+          </form>
+        </div>
+      </CourtSurface>
+      <div className="mx-auto -mt-8 grid max-w-3xl gap-8 px-4 pb-10 md:px-6">
+        {registrations.length > 0 ? (
+          registrations.map((registration) => (
+            <RegistrationPanel key={registration.id} registration={registration} />
+          ))
+        ) : (
+          <EmptyState
+            className="border-solid bg-card"
+            title="Aún no tienes inscripciones"
+            description={`No hay ninguna pareja inscrita con ${user.email}. Si te inscribiste con otro correo, entra con ese.`}
+            action={
+              <Button asChild>
+                <Link href="/torneos">Ver torneos</Link>
+              </Button>
+            }
+          />
+        )}
+      </div>
+    </>
+  );
+}
+
+async function RegistrationPanel({ registration }: { registration: MyRegistration }) {
+  const status = REGISTRATION_STATUS[registration.status];
+  const { categories: category, tournaments: tournament } = registration.tournament_categories;
+  const draw = registration.status === "confirmed" ? await getMyDraw(registration.id) : null;
+
+  return (
+    <article className="grid gap-4">
+      <div className="relative rounded-lg border bg-card p-5">
+        <Badge variant={status.variant}>
+          {registration.status === "confirmed" && <Check aria-hidden />}
+          {status.text}
+        </Badge>
+        <h2 className="title mt-3 text-3xl">{tournament.name}</h2>
+        <p className="mt-1 text-muted-foreground">
+          {formatDateRange(tournament.starts_on, tournament.ends_on)}
+        </p>
+        <p className="mt-4 font-semibold">{registration.pair}</p>
+        <p className="text-sm text-muted-foreground">{category.short_name}</p>
+        <p className="mt-4 text-sm text-muted-foreground">Referencia {registration.reference}</p>
+      </div>
+
+      {draw?.next && (
+        <section className="on-dark rounded-lg bg-navy p-5 text-white">
+          <h3 className="title text-2xl">Próximo partido</h3>
+          <div className="mt-4 grid grid-cols-[1fr_auto_1fr] items-center gap-3 text-center text-lg font-semibold">
+            <p>{registration.pair}</p>
+            <span className="headline -skew-x-12 bg-lime px-3 py-2 text-xl text-navy">vs</span>
+            <p>{registration.pairs.get(draw.rivalId ?? "") ?? "Rival por decidir"}</p>
+          </div>
+          <ul className="mt-5 flex flex-wrap justify-center gap-x-8 gap-y-2 border-t border-white/20 pt-4 [&_svg]:size-5">
+            <li className="flex items-center gap-2">
+              <CalendarDays aria-hidden />
+              {draw.next.scheduled_at
+                ? `${formatDate(draw.next.scheduled_at)}, ${formatTime(draw.next.scheduled_at)}`
+                : "Hora por confirmar"}
+            </li>
+            <li className="flex items-center gap-2">
+              <MapPin aria-hidden />
+              {draw.next.courts?.name ?? "Pista por confirmar"}
+            </li>
+          </ul>
+        </section>
+      )}
+
+      {draw?.current && (
+        <section className="rounded-lg border bg-card p-5">
+          <h3 className="title text-2xl">Cuadro {BRACKET_LABEL[draw.current.bracket].toLowerCase()}</h3>
+          <ol className="mt-5 flex">
+            {Array.from({ length: draw.totalRounds }, (_, index) => {
+              const round = index + 1;
+              const isCurrent = round === draw.current?.round;
+              const reached = round <= (draw.current?.round ?? 0);
+              return (
+                <li
+                  key={round}
+                  aria-current={isCurrent ? "step" : undefined}
+                  className={cn(
+                    "flex-1 border-t-4 pt-3 text-sm",
+                    reached ? "border-blue" : "border-muted text-muted-foreground",
+                    isCurrent && "font-semibold",
+                  )}
+                >
+                  {roundName(round, draw.totalRounds)}
+                </li>
+              );
+            })}
+          </ol>
+        </section>
+      )}
+    </article>
+  );
+}
