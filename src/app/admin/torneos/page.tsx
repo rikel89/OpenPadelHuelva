@@ -37,7 +37,7 @@ export default async function AdminTournamentsPage() {
             <tr>
               <TableHead>Torneo</TableHead>
               <TableHead className="hidden md:table-cell">Fechas</TableHead>
-              <TableHead className="hidden md:table-cell">Club</TableHead>
+              <TableHead className="hidden md:table-cell">Sede</TableHead>
               <TableHead>Estado</TableHead>
             </tr>
           </TableHeader>
