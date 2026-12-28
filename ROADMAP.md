@@ -25,7 +25,8 @@
 - [x] Página de la inscripción, con el estado del pago
 - [x] Cobro el día del torneo, anotado en el panel, y cancelación de inscripciones, con registro de cambios
 - Aparcado: pago en línea con Stripe, en la rama `claude/project-thread-mzwm0i`
-- [ ] Ficha de jugador, corrección de datos y revisión de discrepancias
+- [x] Ficha de jugador con sus datos y su historial
+- [ ] Corrección de datos de jugadores y revisión de discrepancias
 - [ ] Área del jugador: parejas inscritas, cartel, premios y normativa
 - [x] Límite de envíos por conexión en acceso e inscripción.
 
@@ -43,8 +44,9 @@
 ## Fase 4. Cierre de la primera versión
 
 - [ ] Correos: confirmación, cuadro, siguiente partido, cambios y cancelaciones
-- [ ] Exportar cuadro a PDF, inscritos e información económica
-- [ ] Historial deportivo del jugador
+- [x] Cuadros en PDF, uno o todos los del torneo, y compartirlos por WhatsApp
+- [x] Inscritos e información económica en Excel
+- [x] Historial deportivo del jugador y de cada una de sus parejas, en su área y en el panel
 - [ ] Pruebas de extremo a extremo, accesibilidad y rendimiento
 - [ ] Copias de seguridad, supervisión y despliegue
 

@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
+import { Download } from "lucide-react";
 import { EmptyState } from "@/components/states";
 import { TournamentPicker } from "@/components/tournament-picker";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader } from "@/components/ui/table";
 import { formatDate } from "@/lib/dates";
 import { formatCents } from "@/lib/money";
@@ -45,6 +47,26 @@ export default async function AdminRegistrationsPage({
           <strong>{total(confirmed.filter((row) => row.isPaid))}</strong> cobrados y{" "}
           <strong>{total(confirmed.filter((row) => !row.isPaid))}</strong> por cobrar
         </p>
+      )}
+      {selected && registrations.length > 0 && (
+        <div className="mt-5">
+          <div className="flex flex-wrap gap-3">
+            {[
+              { list: "inscritos", label: "Inscritos en Excel" },
+              { list: "cobros", label: "Cobros en Excel" },
+            ].map(({ list, label }) => (
+              <Button key={list} asChild variant="outline">
+                <a href={`/admin/inscripciones/exportar?torneo=${selected.slug}&lista=${list}`}>
+                  <Download aria-hidden />
+                  {label}
+                </a>
+              </Button>
+            ))}
+          </div>
+          <p className="mt-2 text-sm text-muted-foreground">
+            El de inscritos lleva teléfonos y correos: compártelo solo con la organización.
+          </p>
+        </div>
       )}
       <div className="mt-6">
         {registrations.length > 0 ? (

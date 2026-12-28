@@ -52,9 +52,12 @@ export default async function AdminPlayersPage({ searchParams }: PageProps<"/adm
               {players.map((player) => (
                 <tr key={player.player_id}>
                   <TableCell>
-                    <span className="font-semibold">
+                    <Link
+                      href={`/admin/jugadores/${player.player_id}`}
+                      className="font-semibold text-blue underline underline-offset-4"
+                    >
                       {player.last_name}, {player.first_name}
-                    </span>
+                    </Link>
                     <span className="block break-all text-xs text-muted-foreground">{player.email}</span>
                   </TableCell>
                   <TableCell className="hidden tabular-nums sm:table-cell">{player.phone}</TableCell>

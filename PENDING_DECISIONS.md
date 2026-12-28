@@ -26,7 +26,7 @@ Las reglas comunes a todos los torneos están en `COMPANY_RULES`, en `src/module
 | ¿Qué descanso mínimo hay entre dos partidos de un jugador? | `restMinutes`, en Horarios | Nada: hasta decidirlo no se avisa del descanso |
 | ¿Puede jugarse un torneo en varias sedes? | Una sede por torneo | Nada: se usan las pistas de la sede del torneo |
 | ¿Quien abandona o no se presenta en su primer partido sigue en consolación? | Se elige al anotar cada resultado | Nada |
-| ¿Cómo cuentan un abandono y una incomparecencia en el historial? | Sin definir | Historial deportivo |
+| ¿Cómo cuentan un abandono y una incomparecencia en el historial? | `countsInRecord`, en `modules/players/history.ts` | Nada: hasta decidirlo se muestran, pero no suman victorias ni derrotas |
 | ¿Se admiten sustituciones? ¿También tras el sorteo? | `substitutions` | Gestión de parejas |
 
 El cuadro real aportado tiene 8 parejas: quienes pierden en cuartos juegan las semifinales de consolación. Ese ejemplo no aclara qué ocurre con los BYE.
@@ -50,6 +50,7 @@ El cuadro real aportado tiene 8 parejas: quienes pierden en cuartos juegan las s
 
 - ¿Los listados de parejas son públicos? `pairs_public`
 - Hasta decidirlo, los listados solo los ven los inscritos confirmados y la organización.
+- ¿El historial de un jugador es público? Hasta decidirlo, solo lo ven esa persona y la organización.
 
 ## Puesta en marcha
 

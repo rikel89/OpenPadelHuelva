@@ -1,5 +1,6 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
+import type { ExportRow } from "@/modules/exports/registrations";
 import { getAvailability, getVisiblePairs } from "@/modules/tournaments/queries";
 
 function unwrap<T>(result: { data: T | null; error: unknown }, what: string): T {
@@ -96,6 +97,49 @@ export async function listRegistrations(tournamentId: string) {
   }));
 }
 
+/** Inscripciones con los datos personales de cada integrante, por categoría y orden de llegada. */
+export async function listExportRows(tournamentId: string): Promise<ExportRow[]> {
+  const supabase = await createClient();
+  const result = await supabase
+    .from("registrations")
+    .select(
+      `reference, status, price_cents, created_at, notes,
+       tournament_categories!inner (tournament_id, categories (name, sort_order)),
+       registration_players (slot, players (player_private (first_name, last_name, phone, email))),
+       payments (status, method, amount_cents, refunded_cents, paid_at)`,
+    )
+    .eq("tournament_categories.tournament_id", tournamentId)
+    .is("registration_players.replaced_at", null)
+    .order("created_at")
+    .order("reference");
+  return unwrap(result, "las inscripciones")
+    .sort((a, b) => a.tournament_categories.categories.sort_order - b.tournament_categories.categories.sort_order)
+    .map((row) => ({
+      reference: row.reference,
+      category: row.tournament_categories.categories.name,
+      status: row.status,
+      priceCents: row.price_cents,
+      createdAt: row.created_at,
+      notes: row.notes,
+      players: row.registration_players
+        .sort((a, b) => a.slot - b.slot)
+        .flatMap(({ players }) => players.player_private ?? [])
+        .map((player) => ({
+          firstName: player.first_name,
+          lastName: player.last_name,
+          phone: player.phone,
+          email: player.email,
+        })),
+      payments: row.payments.map((payment) => ({
+        status: payment.status,
+        method: payment.method,
+        amountCents: payment.amount_cents,
+        refundedCents: payment.refunded_cents,
+        paidAt: payment.paid_at,
+      })),
+    }));
+}
+
 export const PLAYERS_PAGE_SIZE = 25;
 
 export async function listPlayers({ search, page }: { search: string; page: number }) {
@@ -117,6 +161,18 @@ export async function listPlayers({ search, page }: { search: string; page: numb
   const { data, error, count } = await query;
   if (error) throw new Error("No se han podido cargar los jugadores", { cause: error });
   return { players: data, total: count ?? 0 };
+}
+
+/** Datos de contacto de un jugador, o null si no existe. */
+export async function getPlayer(playerId: string) {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("player_private")
+    .select("player_id, first_name, last_name, email, phone, birth_date")
+    .eq("player_id", playerId)
+    .maybeSingle();
+  if (error) throw new Error("No se ha podido cargar el jugador", { cause: error });
+  return data;
 }
 
 export async function listCatalog() {

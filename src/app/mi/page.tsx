@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarDays, Check, LogOut, MapPin } from "lucide-react";
+import { CalendarDays, Check, History, LogOut, MapPin } from "lucide-react";
 import { CourtSurface } from "@/components/brand/court-surface";
 import { EmptyState } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
@@ -23,7 +23,11 @@ export const metadata: Metadata = { title: "Mi competición" };
 export default async function PlayerPage() {
   const user = await requireUser("/mi");
   const player = await getMyPlayer(user.id);
-  const registrations = player ? await getMyRegistrations(player.player_id) : [];
+  const all = player ? await getMyRegistrations(player.player_id) : [];
+  // Los torneos terminados se consultan en el historial.
+  const registrations = all.filter(
+    ({ tournament_categories: { tournaments } }) => !["finished", "archived"].includes(tournaments.status),
+  );
 
   return (
     <>
@@ -32,10 +36,22 @@ export default async function PlayerPage() {
           <div>
             <h1 className="headline text-6xl md:text-7xl">Mi competición</h1>
             <p className="mt-3 text-white/85">{player ? `Hola, ${player.first_name}` : user.email}</p>
-            {user.isAdmin && (
-              <Button asChild className="mt-5">
-                <Link href="/admin">Ir a administración</Link>
-              </Button>
+            {(user.isAdmin || all.length > 0) && (
+              <div className="mt-5 flex flex-wrap gap-3">
+                {user.isAdmin && (
+                  <Button asChild>
+                    <Link href="/admin">Ir a administración</Link>
+                  </Button>
+                )}
+                {all.length > 0 && (
+                  <Button asChild variant="outline">
+                    <Link href="/mi/historial">
+                      <History aria-hidden />
+                      Mi historial
+                    </Link>
+                  </Button>
+                )}
+              </div>
             )}
           </div>
           <form action={signOut}>
@@ -53,8 +69,12 @@ export default async function PlayerPage() {
         ) : (
           <EmptyState
             className="border-solid bg-card"
-            title="Aún no tienes inscripciones"
-            description={`No hay ninguna pareja inscrita con ${user.email}. Si te inscribiste con otro correo, entra con ese.`}
+            title={all.length > 0 ? "No tienes torneos por jugar" : "Aún no tienes inscripciones"}
+            description={
+              all.length > 0
+                ? "Tus resultados anteriores están en tu historial."
+                : `No hay ninguna pareja inscrita con ${user.email}. Si te inscribiste con otro correo, entra con ese.`
+            }
             action={
               <Button asChild>
                 <Link href="/torneos">Ver torneos</Link>

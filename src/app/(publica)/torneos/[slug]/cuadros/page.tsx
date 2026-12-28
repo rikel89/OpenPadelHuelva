@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Download } from "lucide-react";
 import { BracketView } from "@/components/bracket/bracket-view";
+import { ShareDraw } from "@/components/bracket/share-draw";
 import { CategoryTabs } from "@/components/category-tabs";
 import { EmptyState } from "@/components/states";
 import { Button } from "@/components/ui/button";
@@ -48,9 +50,31 @@ export default async function DrawsPage({ params, searchParams }: PageProps<"/to
               }))}
             />
           </div>
-          <h2 className="title mb-5 mt-8 text-3xl">{selected.name}</h2>
+          <div className="mb-5 mt-8 flex flex-wrap items-center gap-3">
+            <h2 className="title mr-auto text-3xl">{selected.name}</h2>
+            <Button asChild variant="outline">
+              <a href={`/torneos/${slug}/cuadros/pdf?categoria=${selected.slug}`}>
+                <Download aria-hidden />
+                Descargar PDF
+              </a>
+            </Button>
+            <ShareDraw
+              key={selected.slug}
+              pdfHref={`/torneos/${slug}/cuadros/pdf?categoria=${selected.slug}`}
+              pageHref={`/torneos/${slug}/cuadros?categoria=${selected.slug}`}
+              title={`${tournament.name}, cuadro de ${selected.name.toLowerCase()}`}
+            />
+          </div>
           {/* La clave vuelve a centrar el cuadro al cambiar de categoría. */}
           <BracketView key={draw.id} states={draw.states} schedule={draw.schedule} pairs={pairs} />
+          {published.length > 1 && (
+            <a
+              href={`/torneos/${slug}/cuadros/pdf`}
+              className="mt-6 inline-block text-blue underline underline-offset-4"
+            >
+              Descargar los {published.length} cuadros en un PDF
+            </a>
+          )}
         </>
       ) : (
         <EmptyState

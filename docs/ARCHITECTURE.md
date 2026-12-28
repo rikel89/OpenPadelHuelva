@@ -6,8 +6,9 @@ Una sola aplicación Next.js (App Router) sobre Supabase. Sin microservicios ni 
 src/
   app/            Rutas: (publica), acceso, auth/confirm, mi (jugador), admin
   components/     brand (logotipo y pista), ui (shadcn), piezas compartidas
-  modules/        Dominio: auth, tournaments, registrations, players, competition, limits, admin
+  modules/        Dominio: auth, tournaments, registrations, players, competition, exports, limits, admin
   lib/            Supabase, entorno, fechas, dinero
+assets/fonts/     Tipografías de los PDF, recortadas a los caracteres latinos (licencia OFL)
 supabase/         Migraciones, datos de demostración, plantilla de correo y pruebas SQL
 ```
 
@@ -76,6 +77,12 @@ En `modules/competition`, sin dependencias de React, Next ni Supabase:
 `save_match_schedule` guarda horas y pistas en una transacción, y `tournaments.schedule_version` impide que dos personas se pisen. Entre torneos distintos que comparten sede, la pista se comprueba justo antes de guardar, pero sin bloqueo. Al repetir un sorteo, el cuadro nuevo hereda las horas si tiene la misma forma. Los conflictos que aparecen después, por un resultado o un cambio de sorteo, se ven en Horarios.
 
 El servidor guarda lo calculado con `save_draft_draw`, `publish_draw` y `save_match_result`, cada una en una transacción. Al sortear y al publicar, la base de datos comprueba que están justo las parejas confirmadas. `draws.version` impide que dos personas se pisen al anotar. Publicar cierra la categoría, y un cuadro con partidos jugados no se vuelve a sortear.
+
+## Exportaciones e historial
+
+- **Cuadros en PDF:** `/torneos/[slug]/cuadros/pdf` los dibuja en el servidor con pdfkit y los mismos permisos que la web, así que solo llevan los nombres públicos. `bracket-layout.ts` calcula la posición de cada partido y `bracket-pdf.ts` la dibuja. Los sitios por decidir quedan en blanco para poder escribirlos a mano.
+- **Listados en Excel:** solo administración. El de inscritos lleva datos de contacto; el de cobros, no.
+- **Historial:** `modules/players/history.ts` lo calcula a partir de los resultados cada vez que se consulta. No se guarda, así que una corrección en el cuadro también lo corrige. Cuando haya sustituciones habrá que repartir los partidos entre quien salió y quien entró.
 
 ## Diseño
 

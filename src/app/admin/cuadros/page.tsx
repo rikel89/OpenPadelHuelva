@@ -72,6 +72,7 @@ export default async function AdminDrawsPage({ searchParams }: PageProps<"/admin
           <CategoryDraw
             key={category.id}
             tournamentId={selected.id}
+            tournamentSlug={selected.slug}
             tournamentRules={tournament?.rules ?? {}}
             category={category}
             path={`${base}&categoria=${category.slug}`}
@@ -96,12 +97,14 @@ export default async function AdminDrawsPage({ searchParams }: PageProps<"/admin
 
 async function CategoryDraw({
   tournamentId,
+  tournamentSlug,
   tournamentRules,
   category,
   path,
   matchId,
 }: {
   tournamentId: string;
+  tournamentSlug: string;
   tournamentRules: unknown;
   category: DrawCategory;
   path: string;
@@ -130,12 +133,14 @@ async function CategoryDraw({
         </p>
       </div>
       {draw && (
-        <Link
-          href={`/admin/horarios?${path.split("?")[1]}`}
-          className="mt-2 inline-block text-sm text-blue underline underline-offset-4"
-        >
-          Asignar pistas y horas
-        </Link>
+        <p className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm text-blue [&_a]:underline [&_a]:underline-offset-4">
+          <Link href={`/admin/horarios?${path.split("?")[1]}`}>Asignar pistas y horas</Link>
+          <a
+            href={`/torneos/${tournamentSlug}/cuadros/pdf?categoria=${category.slug}${isDraft ? "&borrador=1" : ""}`}
+          >
+            Descargar el cuadro en PDF
+          </a>
+        </p>
       )}
       {isDraft && (
         <p className="mt-2 max-w-prose text-sm text-muted-foreground">
