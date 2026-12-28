@@ -25,7 +25,7 @@ export async function getDashboard(tournamentId: string) {
     supabase
       .from("matches")
       .select(
-        `id, status, scheduled_at, registration_a_id, registration_b_id, courts (name),
+        `id, status, outcome, scheduled_at, registration_a_id, registration_b_id, courts (name),
          draws!inner (status, tournament_categories!inner (tournament_id, categories (short_name)))`,
       )
       .eq("draws.status", "published")
@@ -35,7 +35,10 @@ export async function getDashboard(tournamentId: string) {
   ]);
 
   const paid = unwrap(payments, "los pagos");
-  const allMatches = unwrap(matches, "los partidos");
+  // Los pases sin rival y los cruces a los que no llega nadie no son partidos que jugar.
+  const allMatches = unwrap(matches, "los partidos").filter(
+    (match) => match.outcome !== "bye" && match.status !== "cancelled",
+  );
   const rows = unwrap(categories, "las categorías")
     .sort((a, b) => a.categories.sort_order - b.categories.sort_order)
     .map((row) => {

@@ -10,16 +10,18 @@ import { z } from "zod";
  */
 export const competitionRulesSchema = z.strictObject({
   consolationEnabled: z.boolean().optional(),
-  /** Quién baja a consolación. */
-  consolationEntry: z.enum(["first_round_losers", "first_match_losers"]).optional(),
-  /** Qué ocurre con quien pasa sin rival y pierde su primer partido jugado. */
+  /**
+   * A consolación pasa quien pierde en la primera ronda. Esta regla decide si también pasa quien
+   * se la saltó por un BYE y pierde después su primer partido. Con 8 o 16 parejas no influye.
+   */
   byeLoserGoesToConsolation: z.boolean().optional(),
   seedingEnabled: z.boolean().optional(),
   scoring: z
     .strictObject({
       setsToWin: z.number().int().min(1).max(3),
       gamesPerSet: z.number().int().min(1).max(9),
-      goldenPoint: z.boolean(),
+      /** No cambia qué marcadores son posibles; sirve para informar a los jugadores. */
+      goldenPoint: z.boolean().optional(),
       finalSet: z.enum(["full_set", "super_tiebreak"]),
     })
     .optional(),
@@ -35,7 +37,6 @@ export type RuleKey = keyof CompetitionRules;
 
 export const RULE_LABELS: Record<RuleKey, string> = {
   consolationEnabled: "Si hay cuadro de consolación",
-  consolationEntry: "Quién accede a consolación",
   byeLoserGoesToConsolation: "Consolación tras un pase sin rival",
   seedingEnabled: "Uso de cabezas de serie",
   scoring: "Formato de puntuación",
@@ -58,6 +59,8 @@ export class UndefinedRulesError extends Error {
  */
 export const COMPANY_RULES: CompetitionRules = {
   minPairs: 8,
+  consolationEnabled: true,
+  seedingEnabled: false,
   maxCategoriesPerPlayer: 2,
 };
 

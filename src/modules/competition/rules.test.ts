@@ -29,8 +29,8 @@ describe("reglas de competición", () => {
   it("exigir una regla sin decidir falla e indica cuál es", () => {
     const rules = resolveRules({ consolationEnabled: true });
     expect(requireRules(rules, "consolationEnabled").consolationEnabled).toBe(true);
-    expect(() => requireRules(rules, "consolationEnabled", "consolationEntry")).toThrow(
-      new UndefinedRulesError(["consolationEntry"]),
+    expect(() => requireRules(rules, "consolationEnabled", "byeLoserGoesToConsolation")).toThrow(
+      new UndefinedRulesError(["byeLoserGoesToConsolation"]),
     );
   });
 

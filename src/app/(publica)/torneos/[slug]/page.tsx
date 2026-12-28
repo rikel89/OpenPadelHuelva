@@ -42,6 +42,9 @@ export default async function TournamentPage({ params }: PageProps<"/torneos/[sl
     (category) => category.is_open && (availability.get(category.id)?.available ?? 0) > 0,
   );
 
+  const hasDraws = tournament.tournament_categories.some(({ draws }) =>
+    draws.some(({ status }) => status === "published"),
+  );
   const prizes = groupPrizes(tournament.tournament_prizes, tournament.tournament_categories);
   const sponsors = [...tournament.tournament_sponsors].sort((a, b) => a.sort_order - b.sort_order);
 
@@ -56,11 +59,18 @@ export default async function TournamentPage({ params }: PageProps<"/torneos/[sl
             endsOn={tournament.ends_on}
             club={tournament.clubs}
           />
-          {registerPath && hasPlaces && (
-            <Button asChild size="lg" className="mt-8 w-full sm:w-fit">
-              <Link href={registerPath}>Inscribir pareja</Link>
-            </Button>
-          )}
+          <div className="mt-8 flex flex-col gap-3 empty:hidden sm:flex-row">
+            {registerPath && hasPlaces && (
+              <Button asChild size="lg">
+                <Link href={registerPath}>Inscribir pareja</Link>
+              </Button>
+            )}
+            {hasDraws && (
+              <Button asChild size="lg" variant={registerPath && hasPlaces ? "outline" : "default"}>
+                <Link href={`/torneos/${tournament.slug}/cuadros`}>Ver cuadros</Link>
+              </Button>
+            )}
+          </div>
         </div>
       </CourtSurface>
 

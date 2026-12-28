@@ -63,6 +63,16 @@ Además: `staff_members` (permisos), `stripe_events` (sin uso, para el pago en l
 - **Permisos:** `proxy.ts` solo desvía a quien no ha entrado. `requireAdmin` valida en cada página y RLS lo repite en la base de datos.
 - **Escrituras sensibles:** inscripciones, pagos y resultados no se pueden modificar desde la API pública, ni siquiera con cuenta de administración. Pasan por funciones que validan los permisos.
 
+## Motor de competición
+
+En `modules/competition`, sin dependencias de React, Next ni Supabase:
+
+- `draw.ts` sortea a partir de una semilla guardada y construye los partidos, con el destino de cada ganador y perdedor. Los BYE se reparten por el cuadro.
+- `bracket.ts` calcula el estado de todos los partidos a partir de los resultados. Una corrección vuelve a calcular el cuadro e indica qué resultados dejan de valer.
+- `score.ts` comprueba el marcador según el formato del torneo.
+
+El servidor guarda lo calculado con `save_draft_draw`, `publish_draw` y `save_match_result`, cada una en una transacción. Al sortear y al publicar, la base de datos comprueba que están justo las parejas confirmadas. `draws.version` impide que dos personas se pisen al anotar. Publicar cierra la categoría, y un cuadro con partidos jugados no se vuelve a sortear.
+
 ## Diseño
 
 Azul `#003D91`, marino `#06172E`, lima `#CCFF00`, blanco y gris `#F2F5F9`. Barlow Condensed para titulares e Inter para el resto. La cabecera reproduce la imagen corporativa: pista azul, sombra de la valla y línea lima. La lima se usa sobre fondos oscuros o con texto marino, nunca como texto sobre blanco, porque no se leería.

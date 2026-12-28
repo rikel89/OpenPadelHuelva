@@ -31,12 +31,12 @@
 
 ## Fase 3. Competición
 
-- [ ] Motor: sorteo reproducible, BYE, cabezas de serie, absoluto y consolación
-- [ ] Borrador, ajuste manual y publicación
-- [ ] Cuadro con cuartos en el centro, absoluto a la derecha y consolación a la izquierda
+- [x] Motor: sorteo reproducible, BYE, absoluto y consolación
+- [x] Borrador, ajuste manual y publicación
+- [x] Cuadro con cuartos en el centro, absoluto a la derecha y consolación a la izquierda
 - [ ] Pistas y horarios con detección de conflictos de pista y de jugador
-- [ ] Resultados por sets, abandono e incomparecencia
-- [ ] Avance automático y corrección controlada de los partidos afectados
+- [x] Resultados por sets, abandono e incomparecencia
+- [x] Avance automático y corrección controlada de los partidos afectados
 - [ ] Actualización en directo con Supabase Realtime
 
 ## Fase 4. Cierre de la primera versión

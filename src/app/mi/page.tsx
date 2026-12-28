@@ -139,6 +139,9 @@ async function RegistrationPanel({ registration }: { registration: MyRegistratio
               );
             })}
           </ol>
+          <Button asChild variant="outline" className="mt-5">
+            <Link href={`/torneos/${tournament.slug}/cuadros?categoria=${category.slug}`}>Ver el cuadro</Link>
+          </Button>
         </section>
       )}
     </article>

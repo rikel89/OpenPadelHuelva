@@ -1,6 +1,9 @@
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, afterEach, describe, expect, it } from "vitest";
+import { applyResult, resolveBracket, type MatchResult } from "@/modules/competition/bracket";
+import { buildMatches, drawEntries } from "@/modules/competition/draw";
+import { changedRows, fromRows, toRow } from "@/modules/competition/rows";
 
 const connectionString =
   process.env.TEST_DATABASE_URL ?? "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
@@ -228,6 +231,165 @@ describe("sorteo y pagos", () => {
   });
 });
 
+describe("sorteos y resultados", () => {
+  const confirmed = async (tc: string) =>
+    (
+      await db.query("select id from public.registrations where tournament_category_id = $1 and status = 'confirmed'", [tc])
+    ).rows.map(({ id }) => id as string);
+  const saveDraft = async (tc: string, ids?: string[]) => {
+    const entries = drawEntries(ids ?? (await confirmed(tc)), "semilla");
+    const nodes = buildMatches(entries, { consolation: true, byeLosers: true }, randomUUID);
+    return one("select public.save_draft_draw($1, $2, 'semilla', '{}', $3, $4, 'draw')", [
+      tc,
+      ADMIN,
+      JSON.stringify(entries.map((e) => ({ registration_id: e.registrationId, position: e.position }))),
+      JSON.stringify(resolveBracket(nodes, new Map()).map(toRow)),
+    ]);
+  };
+  const publish = (drawId: string) => db.query("select public.publish_draw($1, $2)", [drawId, ADMIN]);
+  const load = async (drawId: string) => {
+    const { rows } = await db.query(
+      `select m.*, coalesce((select jsonb_agg(s) from public.match_sets s where s.match_id = m.id), '[]') as match_sets
+         from public.matches m where m.draw_id = $1`,
+      [drawId],
+    );
+    const { nodes, results } = fromRows(rows);
+    return { rows, nodes, results, states: resolveBracket(nodes, results) };
+  };
+  const version = (drawId: string) => one<number>("select version from public.draws where id = $1", [drawId]);
+  /** Gana la pareja A del primer partido que se pueda jugar, o la indicada. */
+  const record = async (drawId: string, matchId?: string, winner: "a" | "b" = "a", expected?: number) => {
+    const { nodes, results, states } = await load(drawId);
+    const match = states.find((s) => (matchId ? s.node.id === matchId : s.status === "ready"))!;
+    if (match.a.kind !== "pair" || match.b.kind !== "pair") throw new Error("Partido sin parejas");
+    const result: MatchResult = {
+      pairA: match.a.id,
+      pairB: match.b.id,
+      winnerId: match[winner].kind === "pair" ? (match[winner] as { id: string }).id : "",
+      outcome: "played",
+      sets: winner === "a" ? [{ a: 6, b: 4 }, { a: 7, b: 6 }] : [{ a: 4, b: 6 }, { a: 6, b: 7 }],
+      loserContinues: true,
+    };
+    const next = applyResult(nodes, results, match.node.id, result);
+    await db.query("select public.save_match_result($1, $2, $3, $4, $5)", [
+      drawId,
+      expected ?? (await version(drawId)),
+      ADMIN,
+      match.node.id,
+      JSON.stringify(changedRows(states, next.states)),
+    ]);
+    return match.node.id;
+  };
+  const rejected = async (run: () => Promise<unknown>, message: string) => {
+    await db.query("savepoint s");
+    await expect(run()).rejects.toThrow(message);
+    await db.query("rollback to s");
+  };
+
+  it("un torneo de 12 parejas se juega entero y lo guardado coincide siempre con el motor", async () => {
+    const drawId = await saveDraft(await category(ENERO, "cuarta-masculina"));
+    await publish(drawId);
+    for (let played = 0; ; played++) {
+      const { rows, states } = await load(drawId);
+      for (const state of states) {
+        const row = rows.find(({ id }) => id === state.node.id);
+        const { state: status, sets, ...expected } = toRow(state);
+        expect(row).toMatchObject(expected);
+        expect(row.match_sets).toHaveLength(sets.length);
+        expect(row.status).toBe({ finished: "finished", void: "cancelled", pending: "pending" }[status]);
+      }
+      if (!states.some(({ status }) => status === "ready")) {
+        expect(played).toBeGreaterThan(11);
+        expect(states.every(({ status }) => status !== "pending")).toBe(true);
+        break;
+      }
+      await record(drawId, undefined, played % 2 === 0 ? "a" : "b");
+    }
+    await checkDeferred();
+  });
+
+  it("corregir un resultado limpia los partidos afectados y lo anterior queda en el registro", async () => {
+    const drawId = await saveDraft(await category(ENERO, "cuarta-masculina"));
+    await publish(drawId);
+    const { states } = await load(drawId);
+    const first = states.find(({ status }) => status === "ready")!.node.id;
+    const second = states.find(({ node }) => node.id === first)!.node.winnerTo!.matchId;
+    await record(drawId, first);
+    await record(drawId, second);
+    expect(await one("select status from public.matches where id = $1", [second])).toBe("finished");
+    await record(drawId, first, "b");
+    const { rows } = await db.query("select status, winner_id, outcome from public.matches where id = $1", [second]);
+    expect(rows).toEqual([{ status: "pending", winner_id: null, outcome: null }]);
+    expect(await count("select 1 from public.match_sets where match_id = $1", [second])).toBe(0);
+    const log = await one<{ old: { match_id: string }[] }>(
+      "select changes from public.audit_log where action = 'result' and entity_id = $1 order by id desc limit 1",
+      [first],
+    );
+    expect(log.old.map(({ match_id }) => match_id).sort()).toEqual([first, second].sort());
+  });
+
+  it("quien anota sobre un cuadro que ya ha cambiado no pisa el resultado del otro", async () => {
+    const drawId = await saveDraft(await category(ENERO, "cuarta-masculina"));
+    await rejected(() => record(drawId), "draw_changed"); // Un borrador no admite resultados.
+    await publish(drawId);
+    const before = await version(drawId);
+    await record(drawId);
+    await rejected(() => record(drawId, undefined, "a", before), "draw_changed");
+  });
+
+  it("no guarda ni publica un sorteo que no tenga justo a las parejas confirmadas", async () => {
+    const tc = await category(ENERO, "cuarta-masculina");
+    const all = await confirmed(tc);
+    await rejected(() => saveDraft(tc, all.slice(1)), "entries_changed");
+    const drawId = await saveDraft(tc);
+    await register(tc, [await player(), await player()]);
+    await rejected(() => publish(drawId), "entries_changed");
+  });
+
+  it("publicar cierra la categoría y sustituye al cuadro anterior mientras no se haya jugado", async () => {
+    const tc = await category(ENERO, "cuarta-masculina");
+    const first = await saveDraft(tc);
+    const again = await saveDraft(tc);
+    expect(await count("select 1 from public.draws where id = $1", [first])).toBe(0);
+    await publish(again);
+    expect(await one("select is_open from public.tournament_categories where id = $1", [tc])).toBe(false);
+    const replacement = await saveDraft(tc);
+    await publish(replacement);
+    expect(await one("select status from public.draws where id = $1", [again])).toBe("superseded");
+    await record(replacement);
+    await rejected(() => saveDraft(tc), "draw_has_results");
+  });
+
+  it("un borrador no se ve en la web, y se puede descartar", async () => {
+    const drawId = await saveDraft(await category(ENERO, "cuarta-masculina"));
+    for (const [user, visible] of [[null, 0], [JUGADOR, 0], [ADMIN, 1]] as const) {
+      await db.query("savepoint rol");
+      await actAs(user);
+      expect(await count("select 1 from public.draws where id = $1", [drawId])).toBe(visible);
+      await db.query("rollback to rol");
+    }
+    await db.query("select public.discard_draft_draw($1, $2)", [drawId, ADMIN]);
+    expect(await count("select 1 from public.matches where draw_id = $1", [drawId])).toBe(0);
+    await rejected(() => publish(drawId), "not_a_draft");
+  });
+
+  it("solo el servidor puede sortear, publicar y anotar", async () => {
+    for (const user of [null, JUGADOR, ADMIN]) {
+      for (const call of [
+        "save_draft_draw(gen_random_uuid(), null, '', '{}', '[]', '[]', 'draw')",
+        "publish_draw(gen_random_uuid(), null)",
+        "discard_draft_draw(gen_random_uuid(), null)",
+        "save_match_result(gen_random_uuid(), 1, null, gen_random_uuid(), '[]')",
+      ]) {
+        await db.query("savepoint rol");
+        await actAs(user);
+        await expect(db.query(`select public.${call}`)).rejects.toThrow("permission denied");
+        await db.query("rollback to rol");
+      }
+    }
+  });
+});
+
 describe("gestión de torneos", () => {
   const save = (tournament: string, rows: Record<string, unknown>[]) =>
     db.query("select public.save_tournament_categories($1, $2)", [tournament, JSON.stringify(rows)]);
@@ -279,7 +441,7 @@ describe("gestión de torneos", () => {
 
   it("si una categoría falla, no se guarda ninguna", async () => {
     const quinta = await row("quinta-masculina", { included: false });
-    const cuarta = await row("cuarta-masculina", { price_cents: 9900 });
+    const cuarta = await row("cuarta-masculina", { capacity: 16, price_cents: 9900 });
     await actAs(ADMIN);
     await db.query("savepoint s");
     await expect(save(ENERO, [cuarta, quinta])).rejects.toMatchObject({
@@ -714,12 +876,13 @@ describe("permisos (RLS)", () => {
     await expect(db.query(`select 1 from public.${table}`)).rejects.toThrow("permission denied");
   });
 
-  it("una visita ve torneos publicados y plazas, pero no borradores, parejas ni cuadros sin decidir", async () => {
+  it("una visita ve torneos publicados y plazas, pero no borradores ni listados de parejas", async () => {
     await actAs(null);
     expect(await count("select 1 from public.tournaments")).toBe(2);
     expect(await count("select 1 from public.tournament_availability($1)", [ENERO])).toBe(6);
-    expect(await count("select 1 from public.visible_pairs($1)", [ENERO])).toBe(0);
-    expect(await count("select 1 from public.matches")).toBe(0);
+    // Solo se conocen las ocho parejas del cuadro publicado.
+    expect(await count("select 1 from public.visible_pairs($1)", [ENERO])).toBe(8);
+    expect(await count("select 1 from public.matches")).toBe(10);
   });
 
   it("si el torneo lo permite, las parejas confirmadas y los cuadros pasan a ser públicos", async () => {
@@ -731,7 +894,7 @@ describe("permisos (RLS)", () => {
     );
     await actAs(null);
     expect(await count("select 1 from public.visible_pairs($1)", [ENERO])).toBe(confirmed);
-    expect(await count("select 1 from public.matches")).toBe(7);
+    expect(await count("select 1 from public.matches")).toBe(10);
   });
 
   it("un jugador ve lo suyo y su cuadro, nunca los datos personales ajenos", async () => {
@@ -741,7 +904,7 @@ describe("permisos (RLS)", () => {
     expect(await count("select 1 from public.registration_players")).toBe(2);
     expect(await count("select 1 from public.payments")).toBe(0);
     expect(await count("select 1 from public.staff_members")).toBe(0);
-    expect(await count("select 1 from public.matches")).toBe(7);
+    expect(await count("select 1 from public.matches")).toBe(10);
   });
 
   it("un jugador no puede darse permisos, confirmar su pago ni editar torneos", async () => {

@@ -9,8 +9,8 @@ La propuesta funcional (versión 1.0, 28/12/2026) aún no tiene la aprobación d
 | Varias categorías en un torneo | Hasta dos por jugador, con una sola pareja en cada una | `maxCategoriesPerPlayer: 2` |
 | Parejas por categoría | Mínimo 8 y máximo 16. Se ha interpretado por categoría, no por torneo | `minPairs: 8` y `capacity` |
 | Pago | El mismo día del torneo | La inscripción se confirma al enviarla y el cobro se anota en el panel |
-| Consolación | «Todos campeones o consolación»: todas las parejas juegan uno de los dos cuadros | Motor de sorteos |
-| Cabezas de serie | No hay: todas las parejas entran por igual | Motor de sorteos |
+| Consolación | «Todos campeones o consolación». Se ha interpretado que baja quien pierde su primer partido | `consolationEnabled: true` |
+| Cabezas de serie | No hay: todas las parejas entran por igual | `seedingEnabled: false` |
 | Cuadros | Públicos | `draws_public` |
 | Premios | Varían | Se configuran por torneo, categoría y cuadro |
 
@@ -20,10 +20,10 @@ Las reglas comunes a todos los torneos están en `COMPANY_RULES`, en `src/module
 
 | Cuestión | Dónde se configura | Qué bloquea |
 | --- | --- | --- |
-| ¿Quién accede: quien pierde en primera ronda o quien pierde su primer partido? | `consolationEntry` | Crear el cuadro |
-| ¿Quien pasa sin rival (BYE) y pierde después va a consolación? | `byeLoserGoesToConsolation` | Cuadros que no sean de 4, 8, 16… parejas |
-| Formato: sets, juegos, punto de oro, último set | `scoring` | Validar resultados |
-| ¿Cómo puntúan un abandono y una incomparecencia? | Sin definir | Resultados e historial |
+| ¿Quien pasa sin rival (BYE) y pierde después va a consolación? | `byeLoserGoesToConsolation` | Sortear cuando no hay 8 o 16 parejas. Se puede elegir en cada torneo |
+| Formato: sets, juegos, punto de oro, último set | `scoring` | Nada: hasta decidirlo solo se comprueba quién gana más sets |
+| ¿Quien abandona o no se presenta en su primer partido sigue en consolación? | Se elige al anotar cada resultado | Nada |
+| ¿Cómo cuentan un abandono y una incomparecencia en el historial? | Sin definir | Historial deportivo |
 | ¿Se admiten sustituciones? ¿También tras el sorteo? | `substitutions` | Gestión de parejas |
 
 El cuadro real aportado tiene 8 parejas: quienes pierden en cuartos juegan las semifinales de consolación. Ese ejemplo no aclara qué ocurre con los BYE.
