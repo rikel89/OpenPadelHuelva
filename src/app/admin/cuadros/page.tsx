@@ -171,7 +171,8 @@ async function CategoryDraw({
       {draw && (
         <>
           {!isDraft && <ResultSection draw={draw} matchId={matchId} path={path} name={name} />}
-          <div className="mt-6">
+          {/* El panel se ensancha para que el cuadro quepa entero. */}
+          <div data-wide className="mt-6">
             <BracketView
               key={draw.id}
               states={draw.states}

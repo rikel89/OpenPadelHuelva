@@ -55,7 +55,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         </form>
       </aside>
       <main id="contenido" className="min-w-0 px-4 pb-28 pt-8 md:px-8 md:pb-12">
-        <div className="mx-auto max-w-6xl">{children}</div>
+        <div className="mx-auto max-w-6xl has-data-wide:max-w-[96rem]">{children}</div>
       </main>
       <BottomNav label="Administración" items={SECTIONS} />
     </div>

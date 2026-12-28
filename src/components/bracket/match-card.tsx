@@ -18,7 +18,7 @@ export type BracketContext = {
 
 /** Si no cabe en una línea, se parte entre los dos jugadores y no dentro de un nombre. */
 export const pairName = (pairs: Map<string, string>) => (id: string) =>
-  (pairs.get(id) ?? "Pareja").replace(/ (?!\/)/g, "\u00a0").replace("/\u00a0", "/ ");
+  (pairs.get(id) ?? "Pareja").replace(/ /g, "\u00a0").replace("/\u00a0", "/ ");
 
 export function MatchCard({ match, context }: { match: MatchState; context: BracketContext }) {
   const { node, status, winnerId, result } = match;
@@ -48,18 +48,18 @@ export function MatchCard({ match, context }: { match: MatchState; context: Brac
     return (
       <div
         className={cn(
-          "flex items-center gap-2 border-l-4 border-l-transparent py-1.5 pl-2 pr-2.5",
+          "flex items-center gap-1.5 border-l-4 border-l-transparent py-1.5 pl-2 pr-2",
           won && "border-l-lime font-semibold",
           !isPair && "text-muted-foreground",
           isPair && slot.id === context.highlight && "bg-accent",
         )}
       >
-        <span className="min-w-0 flex-1 leading-tight">
+        <span className="flex-1 leading-tight">
           {slotText(slot, context.states, pairName(context.pairs))}
           {won && <span className="sr-only"> (gana)</span>}
         </span>
         {result && result.sets.length > 0 && (
-          <span className="flex shrink-0 gap-1.5 tabular-nums">
+          <span className="flex shrink-0 gap-1 tabular-nums">
             {result.sets.map((set, index) => (
               <span
                 key={index}

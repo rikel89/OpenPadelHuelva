@@ -4,29 +4,30 @@ import { champion, type BracketKind, type MatchState } from "@/modules/competiti
 import { roundsOf, type Round } from "@/modules/competition/view";
 import { BRACKET_LABEL } from "@/modules/labels";
 import { MatchCard, pairName, type BracketContext } from "./match-card";
-import { ScrollCenter } from "./scroll-center";
+import { FitWidth } from "./fit-width";
 
 /**
  * Cuadro con la disposición de la empresa: primera ronda en el centro, absoluto hacia la derecha
- * y consolación hacia la izquierda. En pantallas pequeñas, una lista por rondas.
+ * y consolación hacia la izquierda. Si no hay ancho para verlo entero,
+ * una lista por rondas.
  */
 export function BracketView(context: BracketContext) {
   const main = roundsOf(context.states, "main");
   const consolation = roundsOf(context.states, "consolation");
   return (
-    <>
-      <div className="hidden lg:block">
-        <ScrollCenter label="Cuadro completo">
+    <div className="@container">
+      <div className="hidden @min-[60rem]:block">
+        <FitWidth label="Cuadro completo">
           <WideBracket main={main} consolation={consolation} context={context} />
-        </ScrollCenter>
+        </FitWidth>
       </div>
-      <div className="grid gap-10 lg:hidden">
+      <div className="grid gap-10 @min-[60rem]:hidden">
         <BracketList bracket="main" rounds={main} context={context} />
         {consolation.length > 0 && (
           <BracketList bracket="consolation" rounds={consolation} context={context} />
         )}
       </div>
-    </>
+    </div>
   );
 }
 
@@ -87,7 +88,7 @@ function Connectors({ side, index, joins, incoming }: { side: Side; index: numbe
   const line = "pointer-events-none absolute border-input";
   return (
     <>
-      <span aria-hidden className={cn(line, outer, "top-1/2 w-2.5 border-t")} />
+      <span aria-hidden className={cn(line, outer, "top-1/2 w-2 border-t")} />
       {joins && (
         <span
           aria-hidden
@@ -100,21 +101,21 @@ function Connectors({ side, index, joins, incoming }: { side: Side; index: numbe
           )}
         />
       )}
-      {incoming && <span aria-hidden className={cn(line, inner, "top-1/2 w-2.5 border-t")} />}
+      {incoming && <span aria-hidden className={cn(line, inner, "top-1/2 w-2 border-t")} />}
     </>
   );
 }
 
 function Column({ title, tone, children }: { title: string; tone: string; children: React.ReactNode }) {
   return (
-    <div className="flex min-w-36 flex-1 flex-col">
+    <div className="flex flex-col">
       <h4 className={cn("title px-2 py-1.5 text-center text-lg", tone)}>{title}</h4>
       <ol className="flex flex-1 flex-col py-3">{children}</ol>
     </div>
   );
 }
 
-const CELL = "relative flex flex-1 items-center px-2.5 py-1.5";
+const CELL = "relative flex flex-1 items-center px-2 py-1.5";
 
 function WideBracket({
   main,
@@ -127,6 +128,7 @@ function WideBracket({
 }) {
   const [first, ...rest] = main;
   const hasConsolation = consolation.length > 0;
+  const columns = main.length + 1 + (hasConsolation ? consolation.length + 1 : 0);
 
   const roundColumn = (side: Side, { round, name, matches }: Round, isFinal: boolean) => (
     <Column key={`${side}-${round}`} title={name} tone="bg-accent text-blue">
@@ -145,7 +147,7 @@ function WideBracket({
         <li className={CELL}>
           <span
             aria-hidden
-            className={cn("absolute top-1/2 w-2.5 border-t border-input", side === "right" ? "left-0" : "right-0")}
+            className={cn("absolute top-1/2 w-2 border-t border-input", side === "right" ? "left-0" : "right-0")}
           />
           {winner ? (
             <Champion name={pairName(context.pairs)(winner)} />
@@ -159,34 +161,34 @@ function WideBracket({
     );
   };
 
+  // Las columnas se reparten el ancho por igual, pero ninguna baja de lo que ocupa su partido más ancho.
   return (
-    <div className="min-w-max overflow-hidden rounded-lg border bg-background">
-      <div className="flex">
-        {hasConsolation && (
-          <p className="headline bg-blue py-2 text-center text-2xl text-white" style={{ flex: consolation.length + 1 }}>
-            {BRACKET_LABEL.consolation}
-          </p>
-        )}
-        <p className="bg-navy" style={{ flex: 1 }} />
-        <p className="headline bg-lime py-2 text-center text-2xl text-navy" style={{ flex: rest.length + 1 }}>
-          {BRACKET_LABEL.main}
+    <div
+      className="grid min-w-min overflow-hidden rounded-lg border bg-background"
+      style={{ gridTemplateColumns: `repeat(${columns}, 1fr)` }}
+    >
+      {hasConsolation && (
+        <p className="headline bg-blue py-2 text-center text-2xl text-white" style={{ gridColumn: `span ${consolation.length + 1}` }}>
+          {BRACKET_LABEL.consolation}
         </p>
-      </div>
-      <div className="flex">
-        {hasConsolation && championColumn("left", "consolation")}
-        {[...consolation].reverse().map((round) => roundColumn("left", round, round.round === consolation.length))}
-        <Column title={first.name} tone="bg-navy text-white">
-          {first.matches.map((match, index) => (
-            <li key={match.node.id} className={CELL}>
-              <Connectors side="right" index={index} joins={rest.length > 0} incoming={false} />
-              {hasConsolation && <Connectors side="left" index={index} joins incoming={false} />}
-              <MatchCard match={match} context={context} />
-            </li>
-          ))}
-        </Column>
-        {rest.map((round) => roundColumn("right", round, round.round === main.length))}
-        {championColumn("right", "main")}
-      </div>
+      )}
+      <p className="bg-navy" />
+      <p className="headline bg-lime py-2 text-center text-2xl text-navy" style={{ gridColumn: `span ${rest.length + 1}` }}>
+        {BRACKET_LABEL.main}
+      </p>
+      {hasConsolation && championColumn("left", "consolation")}
+      {[...consolation].reverse().map((round) => roundColumn("left", round, round.round === consolation.length))}
+      <Column title={first.name} tone="bg-navy text-white">
+        {first.matches.map((match, index) => (
+          <li key={match.node.id} className={CELL}>
+            <Connectors side="right" index={index} joins={rest.length > 0} incoming={false} />
+            {hasConsolation && <Connectors side="left" index={index} joins incoming={false} />}
+            <MatchCard match={match} context={context} />
+          </li>
+        ))}
+      </Column>
+      {rest.map((round) => roundColumn("right", round, round.round === main.length))}
+      {championColumn("right", "main")}
     </div>
   );
 }
