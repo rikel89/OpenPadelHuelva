@@ -22,7 +22,7 @@ export const tournamentSchema = z
     name: requiredText("Escribe el nombre del torneo.", 120),
     description: optionalText(2000),
     regulations: optionalText(20000),
-    clubId: z.union([z.literal(""), z.literal(NEW_CLUB), z.uuid()], { error: "Elige un club de la lista." }),
+    clubId: z.union([z.literal(""), z.literal(NEW_CLUB), z.uuid()], { error: "Elige una sede de la lista." }),
     clubName: z.string().trim().max(120, "Usa como máximo 120 caracteres.").default(""),
     clubCity: z.string().trim().max(80, "Usa como máximo 80 caracteres.").default(""),
     clubAddress: optionalText(200).default(null),
@@ -36,8 +36,8 @@ export const tournamentSchema = z
       issues.push({ code: "custom", input: value[path], path: [path], message });
 
     if (value.clubId === NEW_CLUB) {
-      if (!value.clubName) problem("clubName", "Escribe el nombre del club.");
-      if (!value.clubCity) problem("clubCity", "Escribe la localidad del club.");
+      if (!value.clubName) problem("clubName", "Escribe el nombre de la sede.");
+      if (!value.clubCity) problem("clubCity", "Escribe la localidad de la sede.");
     }
     if (value.endsOn < value.startsOn) {
       problem("endsOn", "El último día no puede ser anterior al primero.");

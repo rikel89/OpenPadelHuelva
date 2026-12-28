@@ -127,9 +127,10 @@ export async function listCatalog() {
   );
 }
 
+/** Sedes de los torneos. En el panel se llaman así; la tabla es `clubs`. */
 export async function listClubs() {
   const supabase = await createClient();
-  return unwrap(await supabase.from("clubs").select("id, name, city").order("name"), "los clubes");
+  return unwrap(await supabase.from("clubs").select("id, name, city").order("name"), "las sedes");
 }
 
 /** Torneo con todo lo que edita el panel, o null si no existe. */

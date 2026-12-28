@@ -22,7 +22,7 @@ function missingForRegistration(tournament: Tournament): string[] {
   return [
     !tournament.categories.some((c) => c.included && c.isOpen) && "alguna categoría que admita parejas",
     !tournament.registration_opens_at && "el plazo de inscripción",
-    !tournament.club_id && "el club",
+    !tournament.club_id && "la sede",
   ].filter((item) => item !== false);
 }
 
