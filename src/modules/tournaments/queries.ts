@@ -27,7 +27,7 @@ export async function getTournamentBySlug(slug: string) {
     .select(
       `${SUMMARY}, description, regulations, rules, hold_minutes,
        tournament_categories (id, price_cents, is_open, rules, categories (name, short_name, sort_order)),
-       tournament_prizes (id, title, bracket, sort_order),
+       tournament_prizes (id, title, bracket, tournament_category_id, sort_order),
        tournament_sponsors (sort_order, sponsors (id, name, website_url))`,
     )
     .eq("slug", slug)

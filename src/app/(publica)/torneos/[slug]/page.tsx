@@ -3,12 +3,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CourtSurface } from "@/components/brand/court-surface";
 import { CategoryPlaces } from "@/components/category-places";
+import { PrizeList } from "@/components/prize-list";
 import { EmptyState } from "@/components/states";
 import { TournamentMeta } from "@/components/tournament-meta";
 import { Button } from "@/components/ui/button";
 import { formatDateTime } from "@/lib/dates";
-import { BRACKET_LABEL } from "@/modules/labels";
 import { tournamentWindow, type WindowState } from "@/modules/registrations/eligibility";
+import { groupPrizes } from "@/modules/tournaments/prizes";
 import { getAvailability, getTournamentBySlug } from "@/modules/tournaments/queries";
 
 type Tournament = NonNullable<Awaited<ReturnType<typeof getTournamentBySlug>>>;
@@ -41,7 +42,7 @@ export default async function TournamentPage({ params }: PageProps<"/torneos/[sl
     (category) => category.is_open && (availability.get(category.id)?.available ?? 0) > 0,
   );
 
-  const prizes = [...tournament.tournament_prizes].sort((a, b) => a.sort_order - b.sort_order);
+  const prizes = groupPrizes(tournament.tournament_prizes, tournament.tournament_categories);
   const sponsors = [...tournament.tournament_sponsors].sort((a, b) => a.sort_order - b.sort_order);
 
   return (
@@ -99,19 +100,7 @@ export default async function TournamentPage({ params }: PageProps<"/torneos/[sl
               Premios
             </h2>
             {prizes.length > 0 ? (
-              <ul className="mt-3 grid gap-3">
-                {prizes.map((prize) => (
-                  <li key={prize.id} className="border-l-4 border-lime pl-3">
-                    <p className="font-semibold">{prize.title}</p>
-                    {prize.bracket && (
-                      <p className="text-sm text-muted-foreground">
-                        Cuadro {prize.bracket === "main" ? "" : "de "}
-                        {BRACKET_LABEL[prize.bracket].toLowerCase()}
-                      </p>
-                    )}
-                  </li>
-                ))}
-              </ul>
+              <PrizeList className="mt-3" groups={prizes} />
             ) : (
               <p className="mt-3 text-muted-foreground">La organización todavía no ha anunciado los premios.</p>
             )}

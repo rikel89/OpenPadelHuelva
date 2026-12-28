@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { invalidForm } from "./form-state";
-import { NEW_CLUB, readCategoryRows, tournamentCategoriesSchema, tournamentSchema } from "./schema";
+import {
+  NEW_CLUB,
+  readCategoryRows,
+  readPrizeRows,
+  tournamentCategoriesSchema,
+  tournamentPrizesSchema,
+  tournamentSchema,
+} from "./schema";
 import { slugify } from "./slug";
 
 const valid = {
@@ -79,8 +86,8 @@ describe("categorías del torneo", () => {
   });
 
   it.each([
-    ["1", "40"],
-    ["257", "40"],
+    ["7", "40"],
+    ["17", "40"],
     ["", "40"],
     ["8,5", "40"],
     ["8", ""],
@@ -90,6 +97,23 @@ describe("categorías del torneo", () => {
       read({ [`included.${A}`]: "on", [`capacity.${A}`]: capacity, [`price.${A}`]: price }).success,
     ).toBe(false);
   });
+});
+
+it("lee los premios en orden y señala la fila sin texto", () => {
+  const form = new FormData();
+  const id = "11111111-1111-4111-8111-111111111111";
+  for (const [key, title, category, bracket] of [["b", " Paletero ", id, "main"], ["a", "", "", ""]]) {
+    form.append("prizeKey", key);
+    form.set(`title.${key}`, title);
+    form.set(`categoryId.${key}`, category);
+    form.set(`bracket.${key}`, bracket);
+  }
+  const { keys, rows } = readPrizeRows(form);
+  expect(keys).toEqual(["b", "a"]);
+  expect(tournamentPrizesSchema.parse(rows.slice(0, 1))).toEqual([
+    { title: "Paletero", categoryId: id, bracket: "main" },
+  ]);
+  expect(tournamentPrizesSchema.safeParse(rows).error?.issues.map(({ path }) => path)).toEqual([[1, "title"]]);
 });
 
 it.each([

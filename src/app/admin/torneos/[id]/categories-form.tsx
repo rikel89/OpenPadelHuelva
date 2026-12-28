@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { centsToInput } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { saveTournamentCategories } from "@/modules/tournaments/actions";
+import { CAPACITY_LIMITS } from "@/modules/tournaments/schema";
 
 type Category = {
   id: string;
@@ -150,7 +151,8 @@ export function CategoriesForm({
       </ul>
       <div className="grid gap-4 border-t p-5">
         <p className="text-sm text-muted-foreground">
-          Una categoría con inscripciones no se puede quitar, pero sí dejar de admitir parejas. Un cambio
+          Cada categoría admite de {CAPACITY_LIMITS.min} a {CAPACITY_LIMITS.max} parejas. Si quitas una, se
+          borran también sus premios. Una categoría con inscripciones no se puede quitar, pero sí dejar de admitir parejas. Un cambio
           de precio solo se aplica a las inscripciones nuevas.
         </p>
         <FormFooter label="Guardar categorías" pending={pending} saved={saved} message={message} />

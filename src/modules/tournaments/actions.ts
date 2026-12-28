@@ -9,7 +9,9 @@ import { formError, invalidForm, type FormState } from "./form-state";
 import {
   catalogCategorySchema,
   readCategoryRows,
+  readPrizeRows,
   tournamentCategoriesSchema,
+  tournamentPrizesSchema,
   tournamentSchema,
 } from "./schema";
 import { slugify } from "./slug";
@@ -17,6 +19,7 @@ import { canChangeStatus, type TournamentStatus } from "./status";
 
 const SAVE_FAILED = "No se ha podido guardar. Vuelve a intentarlo en unos minutos.";
 const UNIQUE_VIOLATION = "23505";
+const FOREIGN_KEY_VIOLATION = "23503";
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 type DbError = { code: string; message: string; details: string | null };
@@ -143,6 +146,35 @@ export async function saveTournamentCategories(
     });
   }
   if (error) return failed("saveTournamentCategories", error);
+  refreshPages();
+  return { status: "saved" };
+}
+
+export async function saveTournamentPrizes(
+  tournamentId: string,
+  _: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  await requireAdmin("/admin/torneos");
+  const { keys, rows } = readPrizeRows(formData);
+  const parsed = tournamentPrizesSchema.safeParse(rows);
+  if (!parsed.success) {
+    return invalidForm(parsed.error, ([index, field]) => `${String(field)}.${keys[Number(index)]}`);
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("save_tournament_prizes", {
+    p_tournament_id: tournamentId,
+    p_prizes: parsed.data.map((prize) => ({
+      title: prize.title,
+      tournament_category_id: prize.categoryId,
+      bracket: prize.bracket,
+    })),
+  });
+  if (error?.code === FOREIGN_KEY_VIOLATION) {
+    return formError("No se ha guardado nada: una de las categorías ya no está en el torneo. Recarga la página.");
+  }
+  if (error) return failed("saveTournamentPrizes", error);
   refreshPages();
   return { status: "saved" };
 }

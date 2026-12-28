@@ -46,7 +46,10 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
     getTournamentBySlug(selected.slug),
   ]);
   const status = TOURNAMENT_STATUS[selected.status];
-  const undecided = undecidedRules(resolveRules(detail?.rules ?? {}));
+  const rules = resolveRules(detail?.rules ?? {});
+  const undecided = undecidedRules(rules);
+  // Solo interesa mientras aún se pueden sumar parejas.
+  const minPairs = selected.status === "published" ? (rules.minPairs ?? 0) : 0;
 
   const stats = [
     { label: "Parejas confirmadas", value: dashboard.confirmedPairs },
@@ -113,6 +116,12 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
                   <TableCell className="font-semibold">{row.name}</TableCell>
                   <TableCell className="tabular-nums">
                     {row.confirmed} / {row.capacity}
+                    {row.confirmed < minPairs && (
+                      <span className="block text-xs text-muted-foreground">
+                        {minPairs - row.confirmed === 1 ? "Falta" : "Faltan"} {minPairs - row.confirmed} para
+                        el mínimo
+                      </span>
+                    )}
                   </TableCell>
                   <TableCell className="hidden tabular-nums sm:table-cell">{row.held}</TableCell>
                   <TableCell>

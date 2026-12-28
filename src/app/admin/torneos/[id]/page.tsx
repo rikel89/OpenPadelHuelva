@@ -11,6 +11,7 @@ import { TOURNAMENT_STATUS } from "@/modules/labels";
 import { statusChanges } from "@/modules/tournaments/status";
 import { TournamentForm } from "../tournament-form";
 import { CategoriesForm } from "./categories-form";
+import { PrizesForm } from "./prizes-form";
 import { StatusPanel } from "./status-panel";
 
 export const metadata: Metadata = { title: "Gestionar torneo" };
@@ -36,6 +37,9 @@ export default async function ManageTournamentPage({ params }: PageProps<"/admin
   const status = TOURNAMENT_STATUS[tournament.status];
   const isUpcoming = tournament.status === "draft" || tournament.status === "published";
   const missing = isUpcoming ? missingForRegistration(tournament) : [];
+  const prizeCategories = tournament.categories.flatMap(({ tournamentCategoryId, name }) =>
+    tournamentCategoryId ? [{ id: tournamentCategoryId, name }] : [],
+  );
 
   return (
     <>
@@ -88,6 +92,19 @@ export default async function ManageTournamentPage({ params }: PageProps<"/admin
               description="Crea primero las categorías de la organización y después elige aquí las de este torneo."
             />
           )}
+        </section>
+
+        <section aria-labelledby="premios">
+          <h2 id="premios" className="title mb-4 text-3xl">
+            Premios
+          </h2>
+          <PrizesForm
+            // Si cambian las categorías del torneo, la lista se vuelve a cargar con las actuales.
+            key={prizeCategories.map(({ id }) => id).join()}
+            tournamentId={tournament.id}
+            categories={prizeCategories}
+            prizes={tournament.prizes}
+          />
         </section>
 
         <section aria-labelledby="estado">

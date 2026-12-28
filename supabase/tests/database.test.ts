@@ -328,6 +328,28 @@ describe("gestión de torneos", () => {
     ]);
   });
 
+  it("sustituye los premios del torneo, en orden, y rechaza categorías de otro torneo", async () => {
+    const savePrizes = (prizes: Record<string, unknown>[]) =>
+      db.query("select public.save_tournament_prizes($1, $2)", [ENERO, JSON.stringify(prizes)]);
+    const quinta = await category(ENERO);
+    const foreign = await category(PRIMAVERA);
+    await actAs(ADMIN);
+    await savePrizes([
+      { title: "Paletero", tournament_category_id: quinta, bracket: "consolation" },
+      { title: "Camiseta", tournament_category_id: null, bracket: null },
+    ]);
+    const { rows } = await db.query(
+      `select title, tournament_category_id, bracket from public.tournament_prizes
+        where tournament_id = $1 order by sort_order`,
+      [ENERO],
+    );
+    expect(rows).toEqual([
+      { title: "Paletero", tournament_category_id: quinta, bracket: "consolation" },
+      { title: "Camiseta", tournament_category_id: null, bracket: null },
+    ]);
+    await expect(savePrizes([{ title: "x", tournament_category_id: foreign }])).rejects.toThrow("foreign key");
+  });
+
   it("un jugador o una visita no pueden usar las operaciones del panel", async () => {
     const quinta = await row("quinta-masculina", { capacity: 100 });
     for (const [user, message] of [[JUGADOR, "not_admin"], [null, "permission denied"]] as const) {
@@ -337,6 +359,11 @@ describe("gestión de torneos", () => {
       await db.query("rollback to s");
       await actAs(user);
       await expect(db.query("select public.delete_draft_tournament($1)", [VERANO])).rejects.toThrow(message);
+      await db.query("rollback to s");
+      await actAs(user);
+      await expect(
+        db.query("select public.save_tournament_prizes($1, '[]')", [ENERO]),
+      ).rejects.toThrow(message);
       await db.query("rollback to s");
     }
   });

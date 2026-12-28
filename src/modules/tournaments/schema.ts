@@ -2,6 +2,11 @@ import { z } from "zod";
 import { fromLocalInput } from "@/lib/dates";
 import { parseEuros } from "@/lib/money";
 
+/** Plazas que admite la empresa en cada categoría de un torneo (28/12/2026). */
+export const CAPACITY_LIMITS = { min: 8, max: 16 };
+
+export const MAX_PRIZES = 100;
+
 /** Valor del desplegable de club que despliega los campos de un club nuevo. */
 export const NEW_CLUB = "new";
 
@@ -72,13 +77,17 @@ const excludedCategory = z.object({ categoryId: z.uuid(), included: z.literal(fa
 const includedCategory = z.object({
   categoryId: z.uuid(),
   included: z.literal(true),
-  // Los límites son los de la tabla tournament_categories.
   capacity: z
     .string()
     .trim()
     .regex(/^\d{1,3}$/, "Escribe las plazas con un número.")
     .transform(Number)
-    .pipe(z.number().min(2, "El mínimo es 2 parejas.").max(256, "El máximo es 256 parejas.")),
+    .pipe(
+      z
+        .number()
+        .min(CAPACITY_LIMITS.min, `El mínimo es ${CAPACITY_LIMITS.min} parejas.`)
+        .max(CAPACITY_LIMITS.max, `El máximo es ${CAPACITY_LIMITS.max} parejas.`),
+    ),
   price: z.string().transform((value, context) => {
     const cents = parseEuros(value);
     if (cents !== null) return cents;
@@ -101,6 +110,28 @@ export function readCategoryRows(formData: FormData) {
     price: String(formData.get(`price.${id}`) ?? ""),
     isOpen: formData.get(`isOpen.${id}`) === "on",
   }));
+}
+
+export const tournamentPrizesSchema = z
+  .array(
+    z.object({
+      title: requiredText("Escribe el premio o quita la fila.", 200),
+      // Vacío: vale para todas las categorías o para los dos cuadros.
+      categoryId: z.union([z.literal(""), z.uuid()]).transform((value) => value || null),
+      bracket: z.enum(["", "main", "consolation"]).transform((value) => value || null),
+    }),
+  )
+  .max(MAX_PRIZES);
+
+/** Lee los campos `title.<clave>`, `bracket.<clave>`... de cada fila del formulario de premios. */
+export function readPrizeRows(formData: FormData) {
+  const keys = formData.getAll("prizeKey").map(String);
+  const rows = keys.map((key) => ({
+    title: String(formData.get(`title.${key}`) ?? ""),
+    categoryId: String(formData.get(`categoryId.${key}`) ?? ""),
+    bracket: String(formData.get(`bracket.${key}`) ?? ""),
+  }));
+  return { keys, rows };
 }
 
 export const catalogCategorySchema = z.object({

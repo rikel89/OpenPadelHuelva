@@ -18,7 +18,8 @@
 - [x] Categorías configurables, precios, plazas, plazo de inscripción y normativa por torneo
 - [x] Registro de cambios de torneos y categorías
 - [ ] Duplicar torneos
-- [ ] Premios, patrocinadores y carteles
+- [x] Premios por categoría y cuadro
+- [ ] Patrocinadores y carteles
 - [x] Formulario de inscripción de la pareja
 - [x] Función transaccional de alta: cancela antes las reservas caducadas, reutiliza perfiles y no revela si existen
 - [x] Página de la reserva, con cuenta atrás y opción de liberar la plaza

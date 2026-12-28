@@ -143,7 +143,8 @@ export async function getManagedTournament(id: string) {
       .select(
         `id, slug, name, status, description, regulations, club_id, starts_on, ends_on,
          registration_opens_at, registration_closes_at,
-         tournament_categories (id, category_id, capacity, price_cents, is_open, registrations (count))`,
+         tournament_categories (id, category_id, capacity, price_cents, is_open, registrations (count)),
+         tournament_prizes (id, title, bracket, tournament_category_id, sort_order)`,
       )
       .eq("id", id)
       .maybeSingle(),
@@ -155,7 +156,7 @@ export async function getManagedTournament(id: string) {
   }
   if (!tournament.data) return null;
 
-  const { tournament_categories: offered, ...fields } = tournament.data;
+  const { tournament_categories: offered, tournament_prizes: prizes, ...fields } = tournament.data;
   const offeredByCategory = new Map(offered.map((row) => [row.category_id, row]));
   const categories = catalog
     // Una categoría retirada del catálogo sigue en los torneos que ya la ofrecen.
@@ -165,6 +166,7 @@ export async function getManagedTournament(id: string) {
       const places = row && availability.get(row.id);
       return {
         id: category.id,
+        tournamentCategoryId: row?.id ?? null,
         name: category.name,
         included: row !== undefined,
         capacity: row?.capacity ?? null,
@@ -178,6 +180,7 @@ export async function getManagedTournament(id: string) {
   return {
     ...fields,
     categories,
+    prizes: prizes.sort((a, b) => a.sort_order - b.sort_order),
     hasRegistrations: categories.some((category) => category.hasRegistrations),
   };
 }

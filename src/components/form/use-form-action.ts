@@ -22,6 +22,8 @@ export function useFormAction(
 
   return {
     pending,
+    /** Para cambios que no pasan por un campo, como añadir o quitar una fila. */
+    markEdited: () => setEdited(true),
     saved: state.status === "saved" && !edited && !pending,
     message: state.status === "error" ? state.message : undefined,
     errors: state.status === "error" ? state.fields : {},
