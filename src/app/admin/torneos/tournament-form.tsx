@@ -77,7 +77,7 @@ export function TournamentForm({
         </Field>
       </div>
 
-      <Field name="clubId" label="Club" error={errors.clubId}>
+      <Field name="clubId" label="Sede" error={errors.clubId}>
         {(field) => (
           <Select {...field} value={clubId} onChange={(event) => setClubId(event.target.value)}>
             <option value="">Por confirmar</option>
@@ -86,13 +86,13 @@ export function TournamentForm({
                 {club.name}, {club.city}
               </option>
             ))}
-            <option value={NEW_CLUB}>Añadir un club nuevo…</option>
+            <option value={NEW_CLUB}>Añadir una sede nueva…</option>
           </Select>
         )}
       </Field>
       {clubId === NEW_CLUB && (
         <div className="grid gap-6 rounded-lg bg-mist p-4 sm:grid-cols-2">
-          <Field name="clubName" label="Nombre del club" error={errors.clubName}>
+          <Field name="clubName" label="Nombre de la sede" error={errors.clubName}>
             {(field) => <Input {...field} maxLength={120} required />}
           </Field>
           <Field name="clubCity" label="Localidad" error={errors.clubCity}>
