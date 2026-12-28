@@ -1,0 +1,116 @@
+import "server-only";
+import { createClient } from "@/lib/supabase/server";
+import { getAvailability, getVisiblePairs } from "@/modules/tournaments/queries";
+
+function unwrap<T>(result: { data: T | null; error: unknown }, what: string): T {
+  if (result.error || result.data === null) {
+    throw new Error(`No se han podido cargar ${what}`, { cause: result.error });
+  }
+  return result.data;
+}
+
+export async function getDashboard(tournamentId: string) {
+  const supabase = await createClient();
+  const [categories, availability, payments, matches, pairs] = await Promise.all([
+    supabase
+      .from("tournament_categories")
+      .select("id, categories (short_name, sort_order)")
+      .eq("tournament_id", tournamentId),
+    getAvailability(tournamentId),
+    supabase
+      .from("payments")
+      .select("amount_cents, refunded_cents, registrations!inner (tournament_categories!inner (tournament_id))")
+      .in("status", ["succeeded", "partially_refunded"])
+      .eq("registrations.tournament_categories.tournament_id", tournamentId),
+    supabase
+      .from("matches")
+      .select(
+        `id, status, scheduled_at, registration_a_id, registration_b_id, courts (name),
+         draws!inner (status, tournament_categories!inner (tournament_id, categories (short_name)))`,
+      )
+      .eq("draws.status", "published")
+      .eq("draws.tournament_categories.tournament_id", tournamentId)
+      .order("scheduled_at", { nullsFirst: false }),
+    getVisiblePairs(tournamentId),
+  ]);
+
+  const paid = unwrap(payments, "los pagos");
+  const allMatches = unwrap(matches, "los partidos");
+  const rows = unwrap(categories, "las categorías")
+    .sort((a, b) => a.categories.sort_order - b.categories.sort_order)
+    .map((row) => {
+      const places = availability.get(row.id);
+      return {
+        id: row.id,
+        name: row.categories.short_name,
+        capacity: places?.capacity ?? 0,
+        confirmed: places?.confirmed ?? 0,
+        held: places?.held ?? 0,
+      };
+    });
+  const confirmedPairs = rows.reduce((sum, row) => sum + row.confirmed, 0);
+
+  return {
+    categories: rows,
+    confirmedPairs,
+    confirmedPayments: paid.length,
+    revenueCents: paid.reduce((sum, p) => sum + p.amount_cents - p.refunded_cents, 0),
+    matchCount: allMatches.length,
+    finishedMatches: allMatches.filter((m) => m.status === "finished").length,
+    upcoming: allMatches
+      .filter((m) => m.status === "scheduled" && m.registration_a_id && m.registration_b_id)
+      .slice(0, 6)
+      .map((m) => ({
+        id: m.id,
+        scheduledAt: m.scheduled_at,
+        category: m.draws.tournament_categories.categories.short_name,
+        pairA: pairs.get(m.registration_a_id ?? "") ?? "Por decidir",
+        pairB: pairs.get(m.registration_b_id ?? "") ?? "Por decidir",
+        court: m.courts?.name ?? "Sin pista",
+      })),
+  };
+}
+
+export async function listRegistrations(tournamentId: string) {
+  const supabase = await createClient();
+  const [result, pairs] = await Promise.all([
+    supabase
+      .from("registrations")
+      .select(
+        `id, reference, status, price_cents, created_at,
+         tournament_categories!inner (tournament_id, categories (short_name)),
+         payments (method, status)`,
+      )
+      .eq("tournament_categories.tournament_id", tournamentId)
+      .order("created_at", { ascending: false })
+      .order("reference"),
+    getVisiblePairs(tournamentId),
+  ]);
+  return unwrap(result, "las inscripciones").map((row) => ({
+    ...row,
+    pair: pairs.get(row.id) ?? "Pareja sin nombre visible",
+  }));
+}
+
+export const PLAYERS_PAGE_SIZE = 25;
+
+export async function listPlayers({ search, page }: { search: string; page: number }) {
+  const supabase = await createClient();
+  let query = supabase
+    .from("player_private")
+    .select("player_id, first_name, last_name, email, phone, birth_date", { count: "exact" })
+    .order("last_name")
+    .order("first_name")
+    .order("player_id")
+    .range((page - 1) * PLAYERS_PAGE_SIZE, page * PLAYERS_PAGE_SIZE - 1);
+
+  // Se retiran los caracteres con significado en los filtros de PostgREST y en LIKE.
+  for (const word of search.replace(/[^\p{L}\p{N}@.\s-]/gu, " ").split(/\s+/).filter(Boolean).slice(0, 5)) {
+    query = query.or(
+      `first_name.ilike."%${word}%",last_name.ilike."%${word}%",email.ilike."%${word}%"`,
+    );
+  }
+  const { data, error, count } = await query;
+  if (error) throw new Error("No se han podido cargar los jugadores", { cause: error });
+  return { players: data, total: count ?? 0 };
+}

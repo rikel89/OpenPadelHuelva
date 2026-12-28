@@ -1,0 +1,146 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { CourtSurface } from "@/components/brand/court-surface";
+import { CategoryPlaces } from "@/components/category-places";
+import { EmptyState } from "@/components/states";
+import { TournamentMeta } from "@/components/tournament-meta";
+import { formatDateTime } from "@/lib/dates";
+import { BRACKET_LABEL } from "@/modules/labels";
+import { registrationWindow } from "@/modules/registrations/eligibility";
+import { getAvailability, getTournamentBySlug } from "@/modules/tournaments/queries";
+
+type Tournament = NonNullable<Awaited<ReturnType<typeof getTournamentBySlug>>>;
+
+export async function generateMetadata({ params }: PageProps<"/torneos/[slug]">): Promise<Metadata> {
+  const tournament = await getTournamentBySlug((await params).slug);
+  return { title: tournament?.name ?? "Torneo no encontrado" };
+}
+
+function windowText(tournament: Tournament) {
+  const state = registrationWindow(
+    {
+      tournamentStatus: tournament.status,
+      opensAt: tournament.registration_opens_at,
+      closesAt: tournament.registration_closes_at,
+    },
+    new Date(),
+  );
+  switch (state) {
+    case "open":
+      return `Plazo de inscripción abierto hasta el ${formatDateTime(tournament.registration_closes_at!)}.`;
+    case "not_open_yet":
+      return `La inscripción se abre el ${formatDateTime(tournament.registration_opens_at!)}.`;
+    case "closed":
+      return "El plazo de inscripción ha terminado.";
+    case "not_available":
+      return "Este torneo no admite inscripciones ahora mismo.";
+  }
+}
+
+export default async function TournamentPage({ params }: PageProps<"/torneos/[slug]">) {
+  const tournament = await getTournamentBySlug((await params).slug);
+  if (!tournament) notFound();
+  const availability = await getAvailability(tournament.id);
+
+  const prizes = [...tournament.tournament_prizes].sort((a, b) => a.sort_order - b.sort_order);
+  const sponsors = [...tournament.tournament_sponsors].sort((a, b) => a.sort_order - b.sort_order);
+
+  return (
+    <>
+      <CourtSurface>
+        <div className="mx-auto max-w-6xl px-4 pb-10 pt-16 md:px-6 md:pb-14 md:pt-28">
+          <h1 className="headline max-w-[12ch] text-[clamp(4rem,17vw,8rem)]">{tournament.name}</h1>
+          <TournamentMeta
+            className="mt-6 text-lg"
+            startsOn={tournament.starts_on}
+            endsOn={tournament.ends_on}
+            club={tournament.clubs}
+          />
+        </div>
+      </CourtSurface>
+
+      <div className="mx-auto grid max-w-6xl gap-12 px-4 py-10 md:px-6 md:py-14 lg:grid-cols-[3fr_2fr] lg:gap-16">
+        <section aria-labelledby="categorias">
+          <h2 id="categorias" className="title text-4xl">
+            Categorías
+          </h2>
+          <p className="mt-2 text-muted-foreground">{windowText(tournament)}</p>
+          {tournament.tournament_categories.length > 0 ? (
+            <CategoryPlaces
+              className="mt-5"
+              categories={tournament.tournament_categories}
+              availability={availability}
+            />
+          ) : (
+            <EmptyState
+              className="mt-5"
+              title="Categorías por anunciar"
+              description="La organización todavía no ha publicado las categorías de este torneo."
+            />
+          )}
+        </section>
+
+        <div className="grid content-start gap-10">
+          {tournament.description && (
+            <section aria-labelledby="info">
+              <h2 id="info" className="title text-3xl">
+                El torneo
+              </h2>
+              <p className="mt-3 max-w-prose leading-relaxed">{tournament.description}</p>
+            </section>
+          )}
+          <section aria-labelledby="premios">
+            <h2 id="premios" className="title text-3xl">
+              Premios
+            </h2>
+            {prizes.length > 0 ? (
+              <ul className="mt-3 grid gap-3">
+                {prizes.map((prize) => (
+                  <li key={prize.id} className="border-l-4 border-lime pl-3">
+                    <p className="font-semibold">{prize.title}</p>
+                    {prize.bracket && (
+                      <p className="text-sm text-muted-foreground">
+                        Cuadro {prize.bracket === "main" ? "" : "de "}
+                        {BRACKET_LABEL[prize.bracket].toLowerCase()}
+                      </p>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-3 text-muted-foreground">La organización todavía no ha anunciado los premios.</p>
+            )}
+          </section>
+          <section aria-labelledby="normativa">
+            <h2 id="normativa" className="title text-3xl">
+              Normativa
+            </h2>
+            <p className="mt-3 max-w-prose whitespace-pre-line leading-relaxed">
+              {tournament.regulations ?? "La organización todavía no ha publicado la normativa."}
+            </p>
+          </section>
+          {sponsors.length > 0 && (
+            <section aria-labelledby="patrocinadores">
+              <h2 id="patrocinadores" className="title text-3xl">
+                Patrocinadores
+              </h2>
+              <ul className="mt-3 grid gap-1">
+                {sponsors.map(({ sponsors: sponsor }) => (
+                  <li key={sponsor.id}>
+                    {sponsor.website_url ? (
+                      <a href={sponsor.website_url} rel="noopener" className="text-blue underline">
+                        {sponsor.name}
+                      </a>
+                    ) : (
+                      sponsor.name
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </div>
+      </div>
+    </>
+  );
+}
