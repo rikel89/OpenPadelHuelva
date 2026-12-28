@@ -62,7 +62,7 @@ export default async function RegisterPairPage({
           <EmptyState
             className="border-solid bg-card"
             title="No quedan plazas"
-            description="Todas las categorías están completas o cerradas. Si alguien no completa su pago, su plaza volverá a aparecer."
+            description="Todas las categorías están completas o cerradas."
             action={back}
           />
         ) : (
@@ -72,7 +72,6 @@ export default async function RegisterPairPage({
             categories={categories}
             selected={typeof categoria === "string" ? categoria : undefined}
             hasRegulations={Boolean(tournament.regulations)}
-            holdMinutes={tournament.hold_minutes}
             today={today()}
             me={
               me

@@ -475,11 +475,17 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "create_pair_registration":
-{ Args: { "p_consents": Json,"p_expected_price_cents": number,"p_idempotency_key": string,"p_notes"?: string,"p_players": Json,"p_tournament_category_id": string }; Returns: string
+            "cancel_registration":
+{ Args: { "p_registration_id": string }; Returns: undefined
+                           },
+"create_pair_registration":
+{ Args: { "p_consents": Json,"p_expected_price_cents": number,"p_idempotency_key": string,"p_max_categories": number,"p_notes"?: string,"p_players": Json,"p_tournament_category_id": string }; Returns: string
                            },
 "delete_draft_tournament":
 { Args: { "p_tournament_id": string }; Returns: undefined
+                           },
+"record_registration_payment":
+{ Args: { "p_registration_id": string }; Returns: undefined
                            },
 "save_tournament_categories":
 { Args: { "p_categories": Json,"p_tournament_id": string }; Returns: undefined
@@ -491,6 +497,9 @@ isOneToOne: false
 { Args: { "p_tournament_id": string }; Returns: {
               "available": number,"capacity": number,"confirmed": number,"held": number,"tournament_category_id": string
             }[]
+                           },
+"undo_registration_payment":
+{ Args: { "p_registration_id": string }; Returns: undefined
                            },
 "visible_pairs":
 { Args: { "p_tournament_id": string }; Returns: {

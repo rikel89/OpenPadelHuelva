@@ -25,7 +25,6 @@ export function PairForm({
   categories,
   selected,
   hasRegulations,
-  holdMinutes,
   today,
   me,
 }: {
@@ -34,7 +33,6 @@ export function PairForm({
   categories: Category[];
   selected?: string;
   hasRegulations: boolean;
-  holdMinutes: number;
   today: string;
   /** Datos propios de quien ya ha entrado en su cuenta. */
   me?: PlayerInput;
@@ -136,12 +134,12 @@ export function PairForm({
             </p>
             {category?.priceCents !== 0 && (
               <p className="mt-1 text-sm text-muted-foreground">
-                Te guardamos la plaza {holdMinutes} minutos para completar el pago.
+                Se paga el día del torneo. La plaza queda confirmada al inscribiros.
               </p>
             )}
           </div>
           <Button type="submit" size="lg" className="w-full sm:w-auto" disabled={pending}>
-            {pending ? "Reservando…" : category?.priceCents === 0 ? "Inscribir pareja" : "Reservar plaza"}
+            {pending ? "Inscribiendo…" : "Inscribir pareja"}
           </Button>
         </div>
         <p role="alert" className="text-sm font-medium text-destructive empty:hidden">

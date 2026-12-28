@@ -5,46 +5,30 @@ import { CourtSurface } from "@/components/brand/court-surface";
 import { TournamentMeta } from "@/components/tournament-meta";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { formatTime } from "@/lib/dates";
 import { formatCents } from "@/lib/money";
-import { registrationLabel } from "@/modules/labels";
-import { isHoldExpired } from "@/modules/registrations/eligibility";
+import { REGISTRATION_STATUS } from "@/modules/labels";
 import { getRegistrationByToken } from "@/modules/registrations/queries";
-import { HoldCountdown } from "./hold-countdown";
-import { PaymentStep } from "./payment-step";
-import { ReleaseButton } from "./release-button";
 
-// La dirección da acceso a la reserva: no debe indexarse ni enviarse a otras webs.
+// La dirección da acceso a la inscripción: no debe indexarse ni enviarse a otras webs.
 export const metadata: Metadata = {
-  title: "Tu reserva",
+  title: "Tu inscripción",
   robots: { index: false },
   referrer: "no-referrer",
 };
 
 export default async function RegistrationPage({ params }: PageProps<"/inscripcion/[token]">) {
-  const { token } = await params;
-  const registration = await getRegistrationByToken(token);
+  const registration = await getRegistrationByToken((await params).token);
   if (!registration) notFound();
 
-  const now = new Date();
-  const { tournament, category, players, status, hold_expires_at: expiresAt } = registration;
-  const label = registrationLabel(registration, now);
-  const onHold = status === "pending_payment" && expiresAt !== null && !isHoldExpired(registration, now);
-  const closed = !onHold && status !== "confirmed";
+  const { tournament, category, players, isPaid, price_cents: priceCents } = registration;
+  const label = REGISTRATION_STATUS[registration.status];
+  const confirmed = registration.status === "confirmed";
 
   return (
     <>
       <CourtSurface line={false}>
         <div className="mx-auto max-w-3xl px-4 pb-16 pt-10 md:px-6">
-          <h1 className="headline text-6xl md:text-7xl">
-            {onHold ? "Plaza reservada" : status === "confirmed" ? "Estáis dentro" : "Sin plaza"}
-          </h1>
-          {onHold && (
-            <p className="mt-3 text-lg">
-              Hasta las {formatTime(expiresAt)}.{" "}
-              <HoldCountdown key={expiresAt} remainingMs={new Date(expiresAt).getTime() - now.getTime()} />
-            </p>
-          )}
+          <h1 className="headline text-6xl md:text-7xl">{confirmed ? "Estáis dentro" : "Sin plaza"}</h1>
         </div>
       </CourtSurface>
       <div className="relative mx-auto -mt-8 grid max-w-3xl gap-6 px-4 pb-12 md:px-6">
@@ -62,18 +46,33 @@ export default async function RegistrationPage({ params }: PageProps<"/inscripci
           <p className="mt-5 text-sm text-muted-foreground">Referencia {registration.reference}</p>
         </article>
 
-        {onHold && (
+        {confirmed ? (
           <>
-            <PaymentStep amount={formatCents(registration.price_cents)} />
-            <ReleaseButton token={token} />
+            {priceCents > 0 && (
+              <section aria-labelledby="pago" className="rounded-lg border bg-card p-5 md:p-6">
+                <div className="flex items-baseline justify-between gap-4">
+                  <h2 id="pago" className="title text-3xl">
+                    Pago
+                  </h2>
+                  <p className="title text-3xl tabular-nums">{formatCents(priceCents)}</p>
+                </div>
+                <p className="mt-3 max-w-prose leading-relaxed">
+                  {isPaid
+                    ? "La organización ya ha anotado vuestro pago."
+                    : "Se paga el día del torneo, un solo importe por la pareja."}
+                </p>
+              </section>
+            )}
+            <div>
+              <Button asChild size="lg" className="w-full sm:w-fit">
+                <Link href="/mi">Ir a mi competición</Link>
+              </Button>
+              <p className="mt-4 text-sm text-muted-foreground">
+                Si no podéis jugar o hay algún dato mal, avisad a la organización con la referencia.
+              </p>
+            </div>
           </>
-        )}
-        {status === "confirmed" && (
-          <Button asChild size="lg" className="w-full sm:w-fit">
-            <Link href="/mi">Ir a mi competición</Link>
-          </Button>
-        )}
-        {closed && (
+        ) : (
           <section className="rounded-lg border bg-card p-5 md:p-6">
             <p className="max-w-prose leading-relaxed">
               Esta inscripción ya no ocupa plaza. Si queréis jugar y quedan plazas, podéis inscribiros de nuevo.

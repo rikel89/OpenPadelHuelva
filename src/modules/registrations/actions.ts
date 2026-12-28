@@ -3,10 +3,9 @@
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { z } from "zod";
 import { today } from "@/lib/dates";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { resolveRules } from "@/modules/competition/rules";
+import { requireRules, resolveRules } from "@/modules/competition/rules";
 import { publicDisplayName, type PlayerInput } from "@/modules/players/schema";
 import { formError, invalidForm, type FormState } from "@/modules/tournaments/form-state";
 import { getTournamentBySlug } from "@/modules/tournaments/queries";
@@ -14,10 +13,10 @@ import { consentDocuments } from "./consents";
 import { ageProblem, pairProblem, tournamentWindow } from "./eligibility";
 import { PLAYER_SLOTS, pairFormSchema, readPairForm } from "./schema";
 
-const FAILED = "No se ha podido hacer la reserva. Vuelve a intentarlo en unos minutos.";
+const FAILED = "No se ha podido hacer la inscripción. Vuelve a intentarlo en unos minutos.";
 
 const CLOSED = formError("El plazo de inscripción de este torneo no está abierto.");
-const CATEGORY_CLOSED = formError("No se ha hecho la reserva.", {
+const CATEGORY_CLOSED = formError("No se ha hecho la inscripción.", {
   categoryId: "Esta categoría ya no admite inscripciones. Elige otra.",
 });
 
@@ -25,15 +24,15 @@ const CATEGORY_CLOSED = formError("No se ha hecho la reserva.", {
 const REJECTIONS: Record<string, FormState> = {
   registration_closed: CLOSED,
   category_not_available: CATEGORY_CLOSED,
-  category_full: formError("No se ha hecho la reserva.", {
+  category_full: formError("No se ha hecho la inscripción.", {
     categoryId: "Se acaba de ocupar la última plaza de esta categoría.",
   }),
   price_changed: formError("El precio de la categoría acaba de cambiar. Revísalo y vuelve a enviar el formulario."),
   player_already_registered: formError(
-    "Esta pareja no puede inscribirse aquí: alguno de los dos ya tiene una inscripción o una reserva en esta categoría. Si es una reserva sin pagar, caduca sola.",
+    "Esta pareja no puede inscribirse aquí: alguno de los dos ya tiene una inscripción en esta categoría.",
   ),
-  player_in_other_category: formError(
-    "Esta pareja no puede inscribirse aquí: alguno de los dos ya está en otra categoría de este torneo, y la organización no ha habilitado jugar en varias.",
+  player_in_too_many_categories: formError(
+    "Esta pareja no puede inscribirse aquí: alguno de los dos ya está en el máximo de categorías que permite este torneo.",
   ),
 };
 
@@ -46,7 +45,7 @@ const toRow = (player: PlayerInput) => ({
   display_name: publicDisplayName(player.firstName, player.lastName),
 });
 
-/** Reserva plaza para una pareja. La inscripción solo se confirma con el pago. */
+/** Inscribe a una pareja. Queda confirmada al momento: se paga el día del torneo. */
 export async function registerPair(slug: string, _: FormState, formData: FormData): Promise<FormState> {
   const parsed = pairFormSchema.safeParse(readPairForm(formData));
   if (!parsed.success) return invalidForm(parsed.error, (path) => path.join("."));
@@ -80,6 +79,7 @@ export async function registerPair(slug: string, _: FormState, formData: FormDat
     return formError("Revisa los campos marcados. No se ha guardado nada.", ages);
   }
 
+  const { maxCategoriesPerPlayer } = requireRules(rules, "maxCategoriesPerPlayer");
   const supabase = createAdminClient();
   const register = (idempotencyKey: string) =>
     supabase.rpc("create_pair_registration", {
@@ -88,11 +88,12 @@ export async function registerPair(slug: string, _: FormState, formData: FormDat
       p_expected_price_cents: input.priceCents,
       p_players: [toRow(input.one), toRow(input.two)],
       p_consents: consentDocuments(tournament.regulations),
+      p_max_categories: maxCategoriesPerPlayer,
       p_notes: input.notes,
     });
 
   let result = await register(input.idempotencyKey);
-  // El formulario ya sirvió para otra reserva, por ejemplo al volver con el botón "atrás".
+  // El formulario ya sirvió para otra inscripción, por ejemplo al volver con el botón "atrás".
   if (result.error?.message === "idempotency_key_reused") result = await register(randomUUID());
 
   // Las plazas y los precios que se ven pueden haber cambiado, también si se rechaza.
@@ -104,28 +105,4 @@ export async function registerPair(slug: string, _: FormState, formData: FormDat
     return formError(FAILED);
   }
   redirect(`/inscripcion/${result.data}`);
-}
-
-/**
- * Libera la plaza de una reserva sin pagar. Quien tiene el enlace de la reserva puede hacerlo.
- * Al añadir Stripe, antes hay que anular la sesión de pago abierta.
- */
-export async function releasePlace(token: string): Promise<FormState> {
-  if (!z.uuid().safeParse(token).success) return formError("Esta reserva no existe.");
-  const { data, error } = await createAdminClient()
-    .from("registrations")
-    .update({ status: "cancelled", closed_at: new Date().toISOString(), close_reason: "released" })
-    .eq("access_token", token)
-    .eq("status", "pending_payment")
-    .select("tournament_category_id, tournament_categories (tournaments (slug))")
-    .maybeSingle();
-  if (error) {
-    console.error("releasePlace", error.code, error.message);
-    return formError("No se ha podido liberar la plaza. Vuelve a intentarlo en unos minutos.");
-  }
-  revalidatePath("/", "layout");
-  if (!data) return formError("Esta reserva ya no está pendiente de pago.");
-  redirect(
-    `/torneos/${data.tournament_categories.tournaments.slug}/inscripcion?categoria=${data.tournament_category_id}`,
-  );
 }

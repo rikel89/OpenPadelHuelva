@@ -5,7 +5,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 const submittedSchema = z.object({ display_name: z.string() });
 
 /**
- * Reserva a partir de su enlace secreto. Los nombres son los que se escribieron en el formulario:
+ * Inscripción a partir de su enlace secreto. Los nombres son los que se escribieron en el formulario:
  * los del perfil podrían revelar a quién pertenece un correo.
  */
 export async function getRegistrationByToken(token: string) {
@@ -13,19 +13,20 @@ export async function getRegistrationByToken(token: string) {
   const { data, error } = await createAdminClient()
     .from("registrations")
     .select(
-      `reference, status, price_cents, hold_expires_at,
+      `reference, status, price_cents, payments (status),
        registration_submissions (slot, submitted),
        tournament_categories (id, categories (name),
          tournaments (slug, name, starts_on, ends_on, clubs (name, city)))`,
     )
     .eq("access_token", token)
     .maybeSingle();
-  if (error) throw new Error("No se ha podido cargar la reserva", { cause: error });
+  if (error) throw new Error("No se ha podido cargar la inscripción", { cause: error });
   if (!data) return null;
 
-  const { registration_submissions, tournament_categories: category, ...registration } = data;
+  const { registration_submissions, payments, tournament_categories: category, ...registration } = data;
   return {
     ...registration,
+    isPaid: payments.some((payment) => payment.status === "succeeded"),
     category: { id: category.id, name: category.categories.name },
     tournament: category.tournaments,
     players: registration_submissions

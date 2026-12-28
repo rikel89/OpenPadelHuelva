@@ -2,14 +2,26 @@
 
 La propuesta funcional (versión 1.0, 28/12/2026) aún no tiene la aprobación definitiva de la empresa. Mientras una regla siga aquí, la aplicación la trata como **sin decidir** y no aplica ningún valor supuesto.
 
+## Decidido por la empresa (28/12/2026)
+
+| Cuestión | Respuesta | Cómo se aplica |
+| --- | --- | --- |
+| Varias categorías en un torneo | Hasta dos por jugador, con una sola pareja en cada una | `maxCategoriesPerPlayer: 2` |
+| Parejas por categoría | Mínimo 8 y máximo 16. Se ha interpretado por categoría, no por torneo | `minPairs: 8` y `capacity` |
+| Pago | El mismo día del torneo | La inscripción se confirma al enviarla y el cobro se anota en el panel |
+| Consolación | «Todos campeones o consolación»: todas las parejas juegan uno de los dos cuadros | Motor de sorteos |
+| Cabezas de serie | No hay: todas las parejas entran por igual | Motor de sorteos |
+| Cuadros | Públicos | `draws_public` |
+| Premios | Varían | Se configuran por torneo, categoría y cuadro |
+
+Las reglas comunes a todos los torneos están en `COMPANY_RULES`, en `src/modules/competition/rules.ts`. Un torneo o una categoría pueden cambiarlas.
+
 ## Reglas de competición
 
 | Cuestión | Dónde se configura | Qué bloquea |
 | --- | --- | --- |
-| ¿Todos los torneos tienen consolación? | `consolationEnabled` | Crear el cuadro |
 | ¿Quién accede: quien pierde en primera ronda o quien pierde su primer partido? | `consolationEntry` | Crear el cuadro |
 | ¿Quien pasa sin rival (BYE) y pierde después va a consolación? | `byeLoserGoesToConsolation` | Cuadros que no sean de 4, 8, 16… parejas |
-| ¿Cabezas de serie o sorteo totalmente aleatorio? ¿Con qué criterio? | `seedingEnabled` | Sorteo |
 | Formato: sets, juegos, punto de oro, último set | `scoring` | Validar resultados |
 | ¿Cómo puntúan un abandono y una incomparecencia? | Sin definir | Resultados e historial |
 | ¿Se admiten sustituciones? ¿También tras el sorteo? | `substitutions` | Gestión de parejas |
@@ -20,14 +32,9 @@ El cuadro real aportado tiene 8 parejas: quienes pierden en cuartos juegan las s
 
 | Cuestión | Dónde se configura | Qué bloquea |
 | --- | --- | --- |
-| ¿Se puede jugar en varias categorías del mismo torneo? | `allowMultipleCategories` | Alta de quien ya está en otra categoría: se rechaza |
-| Mínimo de parejas para que se juegue una categoría | `minPairs` | Cierre de inscripciones |
-| Máximo de parejas | `capacity`, por torneo y categoría | Nada |
 | ¿Hay edad mínima, y a qué fecha se mide? ¿Qué autorización necesita un menor? | `minAge`, medida el día de la inscripción | Alta de menores de 18: se rechaza |
-| Política de cancelaciones y devoluciones | Sin definir | Devoluciones |
-| ¿Qué hacer si el pago llega con la reserva caducada y la categoría llena? | Sin definir | Webhook de Stripe |
-| ¿Cuánto se conservan los datos de quien reservó y no pagó? | Sin definir | Borrado de esos datos |
-| Duración de la reserva mientras se paga | `hold_minutes`, 35 por ahora | Nada |
+| ¿Hasta cuándo puede retirarse una pareja, y qué pasa si no se presenta o no paga? | Sin definir | Nada: la organización cancela desde el panel |
+| ¿Cuánto se conservan los datos de quien se inscribe y luego cancela? | Sin definir | Borrado de esos datos |
 
 ## Identidad y privacidad
 
@@ -39,14 +46,12 @@ El cuadro real aportado tiene 8 parejas: quienes pierden en cuartos juegan las s
 ## Visibilidad
 
 - ¿Los listados de parejas son públicos? `pairs_public`
-- ¿Los cuadros y resultados son públicos? `draws_public`
-- Hasta decidirlo, solo los ven los inscritos confirmados y la organización.
-- ¿Los premios varían por categoría y cuadro? El modelo ya admite ambas opciones.
+- Hasta decidirlo, los listados solo los ven los inscritos confirmados y la organización.
 
 ## Puesta en marcha
 
-- Cuentas de la empresa en Supabase, Vercel, Stripe y Resend, y dominio definitivo.
-- **Bizum en Stripe** requiere aprobación previa. Exige que la web muestre el número de registro de la empresa, según la [documentación de Stripe](https://docs.stripe.com/payments/bizum) consultada el 28/12/2026.
+- Cuentas de la empresa en Supabase, Vercel y Resend, y dominio definitivo.
+- **Pago en línea:** aparcado. La integración con Stripe está hecha en la rama `claude/project-thread-mzwm0i`, por si se retoma.
 - Nombre definitivo del producto.
 - Logotipo en formato vectorial original. El actual se ha trazado a partir de una imagen.
 - Visibilidad del repositorio: ahora es público.

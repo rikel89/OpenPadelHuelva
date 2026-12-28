@@ -18,7 +18,7 @@ export async function getMyRegistrations(playerId: string) {
   const { data, error } = await supabase
     .from("registration_players")
     .select(
-      `registrations!inner (id, reference, status, created_at, hold_expires_at, access_token,
+      `registrations!inner (id, reference, status, created_at, access_token,
          tournament_categories!inner (categories (short_name),
            tournaments (id, slug, name, starts_on, ends_on)))`,
     )

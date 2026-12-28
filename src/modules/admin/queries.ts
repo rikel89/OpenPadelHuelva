@@ -45,7 +45,6 @@ export async function getDashboard(tournamentId: string) {
         name: row.categories.short_name,
         capacity: places?.capacity ?? 0,
         confirmed: places?.confirmed ?? 0,
-        held: places?.held ?? 0,
       };
     });
   const confirmedPairs = rows.reduce((sum, row) => sum + row.confirmed, 0);
@@ -77,10 +76,10 @@ export async function listRegistrations(tournamentId: string) {
     supabase
       .from("registrations")
       .select(
-        `id, reference, status, price_cents, created_at, hold_expires_at, notes,
+        `id, reference, status, price_cents, created_at, notes,
          registration_submissions (needs_review),
          tournament_categories!inner (tournament_id, categories (short_name)),
-         payments (method, status)`,
+         payments (status)`,
       )
       .eq("tournament_categories.tournament_id", tournamentId)
       .order("created_at", { ascending: false })
@@ -89,6 +88,7 @@ export async function listRegistrations(tournamentId: string) {
   ]);
   return unwrap(result, "las inscripciones").map((row) => ({
     ...row,
+    isPaid: row.payments.some((payment) => payment.status === "succeeded"),
     pair: pairs.get(row.id) ?? "Pareja sin nombre visible",
   }));
 }

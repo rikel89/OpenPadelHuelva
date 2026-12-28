@@ -54,7 +54,7 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
   const stats = [
     { label: "Parejas confirmadas", value: dashboard.confirmedPairs },
     { label: "Jugadores", value: dashboard.confirmedPairs * 2 },
-    { label: "Pagos confirmados", value: dashboard.confirmedPayments },
+    { label: "Parejas que han pagado", value: dashboard.confirmedPayments },
     { label: "Recaudación", value: formatCents(dashboard.revenueCents) },
     { label: "Partidos jugados", value: `${dashboard.finishedMatches} de ${dashboard.matchCount}` },
   ];
@@ -106,7 +106,6 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
               <tr>
                 <TableHead>Categoría</TableHead>
                 <TableHead>Confirmadas</TableHead>
-                <TableHead className="hidden sm:table-cell">Pagando ahora</TableHead>
                 <TableHead className="w-2/5">Ocupación</TableHead>
               </tr>
             </TableHeader>
@@ -123,7 +122,6 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
                       </span>
                     )}
                   </TableCell>
-                  <TableCell className="hidden tabular-nums sm:table-cell">{row.held}</TableCell>
                   <TableCell>
                     <OccupancyBar taken={row.confirmed} capacity={row.capacity} />
                   </TableCell>

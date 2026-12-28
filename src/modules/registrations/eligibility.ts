@@ -66,15 +66,3 @@ export function ageProblem(
   const minAge = rules.minAge ?? ADULT_AGE;
   return ageOn(birthDate, today) < minAge ? { minAge, decided: rules.minAge !== undefined } : null;
 }
-
-/** Una reserva sin pagar deja de ocupar plaza al caducar, aunque su estado aún no haya cambiado. */
-export function isHoldExpired(
-  registration: { status: string; hold_expires_at: string | null },
-  now: Date,
-): boolean {
-  return (
-    registration.status === "pending_payment" &&
-    registration.hold_expires_at !== null &&
-    new Date(registration.hold_expires_at) <= now
-  );
-}

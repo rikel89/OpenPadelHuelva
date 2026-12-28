@@ -384,20 +384,21 @@ describe("inscripción de parejas", () => {
     { kind: "privacy", document_version: "v1" },
     { kind: "regulations", document_version: "v1" },
   ];
-  type Options = { key?: string; price?: number; notes?: string };
+  type Options = { key?: string; price?: number; notes?: string; max?: number };
   const submit = (
     tc: string,
     players: Person[],
-    { key = randomUUID(), price = 4000, notes = "" }: Options = {},
+    { key = randomUUID(), price = 4000, notes = "", max = 2 }: Options = {},
     client: pg.Client = db,
   ) =>
     client
-      .query("select public.create_pair_registration($1, $2, $3, $4, $5, $6) as token", [
+      .query("select public.create_pair_registration($1, $2, $3, $4, $5, $6, $7) as token", [
         tc,
         key,
         price,
         JSON.stringify(players),
         JSON.stringify(consents),
+        max,
         notes,
       ])
       .then(({ rows }) => rows[0].token as string);
@@ -408,8 +409,8 @@ describe("inscripción de parejas", () => {
   };
   const byToken = async (token: string) =>
     (await db.query("select * from public.registrations where access_token = $1", [token])).rows[0];
-  const expire = (token: string) =>
-    db.query("update public.registrations set hold_expires_at = now() - interval '1 minute' where access_token = $1", [token]);
+  const cancel = (token: string) =>
+    db.query("update public.registrations set status = 'cancelled' where access_token = $1", [token]);
 
   // Primavera abre en marzo: para inscribir hay que adelantar el plazo.
   beforeEach(() =>
@@ -419,19 +420,19 @@ describe("inscripción de parejas", () => {
     ),
   );
 
-  it("reserva la plaza sin confirmarla y guarda pareja, datos y consentimientos", async () => {
+  it("confirma la plaza al momento y guarda pareja, datos y consentimientos", async () => {
     const tc = await category(PRIMAVERA);
     const token = await submit(tc, [person(), person()], { notes: " Mejor por la tarde " });
     await checkDeferred();
     const row = await byToken(token);
     expect(row).toMatchObject({
-      status: "pending_payment",
+      status: "confirmed",
       source: "online",
       price_cents: 4000,
-      confirmed_at: null,
+      hold_expires_at: null,
       notes: "Mejor por la tarde",
     });
-    expect(await one<number>("select extract(epoch from $1::timestamptz - now())::int / 60", [row.hold_expires_at])).toBe(35);
+    expect(await count("select 1 from public.payments where registration_id = $1", [row.id])).toBe(0);
     const { rows } = await db.query(
       `select rp.slot, c.kind, c.accepted_in_person
          from public.registration_consents c
@@ -447,14 +448,14 @@ describe("inscripción de parejas", () => {
     ]);
   });
 
-  it("repetir la misma petición devuelve la misma reserva; con otros datos, se rechaza", async () => {
+  it("repetir la misma petición devuelve la misma inscripción; con otros datos, se rechaza", async () => {
     const tc = await category(PRIMAVERA);
     const pair = [person(), person()];
     const key = randomUUID();
     const token = await submit(tc, pair, { key });
     expect(await submit(tc, pair, { key })).toBe(token);
     await rejected(() => submit(tc, [person(), person()], { key }), "idempotency_key_reused");
-    await expire(token);
+    await cancel(token);
     await rejected(() => submit(tc, pair, { key }), "idempotency_key_reused");
   });
 
@@ -497,29 +498,28 @@ describe("inscripción de parejas", () => {
     expect(await count("select 1 from public.player_private")).toBe(1);
   });
 
-  it("rechaza a quien ya tiene pareja en la categoría, salvo que su reserva haya caducado", async () => {
+  it("rechaza a quien ya tiene pareja en la categoría, salvo que se haya cancelado", async () => {
     const tc = await category(PRIMAVERA);
     const shared = person();
     const first = await submit(tc, [shared, person()]);
     await rejected(() => submit(tc, [person(), shared]), "player_already_registered");
-    await expire(first);
+    await cancel(first);
     await submit(tc, [person(), shared]);
     await checkDeferred();
-    expect(await byToken(first)).toMatchObject({ status: "cancelled", close_reason: "hold_expired" });
   });
 
-  it("varias categorías: bloqueado mientras no se decida, y según la regla después", async () => {
+  it("un jugador puede estar en dos categorías del torneo, no en tres", async () => {
     const shared = person();
     const quinta = await category(PRIMAVERA);
     const cuarta = await category(PRIMAVERA, "cuarta-masculina");
+    const tercera = await category(PRIMAVERA, "tercera-masculina");
     const first = await submit(quinta, [shared, person()]);
-    await rejected(() => submit(cuarta, [shared, person()]), "player_in_other_category");
-    await db.query("update public.tournaments set rules = '{\"allowMultipleCategories\": true}' where id = $1", [PRIMAVERA]);
-    await db.query("update public.tournament_categories set rules = '{\"allowMultipleCategories\": false}' where id = $1", [cuarta]);
-    await rejected(() => submit(cuarta, [shared, person()]), "player_in_other_category");
-    await expire(first);
-    await submit(cuarta, [shared, person()]);
-    await submit(await category(PRIMAVERA, "tercera-masculina"), [shared, person()]);
+    await rejected(() => submit(cuarta, [shared, person()], { max: 1 }), "player_in_too_many_categories");
+    await submit(cuarta, [person(), shared]);
+    await rejected(() => submit(tercera, [shared, person()]), "player_in_too_many_categories");
+    await cancel(first);
+    await submit(tercera, [shared, person()]);
+    await checkDeferred();
   });
 
   it("no admite altas fuera de plazo, en categorías cerradas o llenas, ni con otro precio", async () => {
@@ -543,15 +543,8 @@ describe("inscripción de parejas", () => {
     const first = await submit(tc, pair());
     await submit(tc, pair());
     await rejected(() => submit(tc, pair()), "category_full");
-    await expire(first);
+    await cancel(first);
     await submit(tc, pair());
-  });
-
-  it("una categoría gratuita queda confirmada, porque no hay pago que esperar", async () => {
-    const tc = await category(PRIMAVERA);
-    await db.query("update public.tournament_categories set price_cents = 0 where id = $1", [tc]);
-    const row = await byToken(await submit(tc, [person(), person()], { price: 0 }));
-    expect(row).toMatchObject({ status: "confirmed", hold_expires_at: null });
   });
 
   it("solo el servidor puede inscribir", async () => {
@@ -591,6 +584,67 @@ describe("inscripción de parejas", () => {
     } finally {
       await b.query("rollback");
       await Promise.all([a.end(), b.end()]);
+    }
+  });
+});
+
+describe("cobros y cancelaciones desde el panel", () => {
+  const act = (operation: string, id: string) => db.query(`select public.${operation}($1)`, [id]);
+  const paid = (id: string) =>
+    count("select 1 from public.payments where registration_id = $1 and status = 'succeeded'", [id]);
+  const couple = async (options = {}) =>
+    register(await category(PRIMAVERA), [await player(), await player()], options);
+
+  it("anota el cobro una sola vez, con quién y cuánto, y permite anularlo", async () => {
+    const id = await couple();
+    await actAs(ADMIN);
+    await act("record_registration_payment", id);
+    await act("record_registration_payment", id);
+    const { rows } = await db.query(
+      "select method, amount_cents, recorded_by from public.payments where registration_id = $1",
+      [id],
+    );
+    expect(rows).toEqual([{ method: "manual", amount_cents: 4000, recorded_by: ADMIN }]);
+    await act("undo_registration_payment", id);
+    expect(await paid(id)).toBe(0);
+    await act("record_registration_payment", id);
+    expect(await paid(id)).toBe(1);
+    const log = await db.query("select action from public.audit_log where entity_id = $1 order by id", [id]);
+    expect(log.rows.map((row) => row.action)).toEqual(["payment_recorded", "payment_undone", "payment_recorded"]);
+  });
+
+  it("cancelar libera la plaza y a los jugadores, pero no con el cobro hecho", async () => {
+    const id = await couple();
+    await actAs(ADMIN);
+    await act("record_registration_payment", id);
+    await db.query("savepoint s");
+    await expect(act("cancel_registration", id)).rejects.toThrow("registration_paid");
+    await db.query("rollback to s");
+    await act("undo_registration_payment", id);
+    await act("cancel_registration", id);
+    expect(await one("select status from public.registrations where id = $1", [id])).toBe("cancelled");
+    expect(await count("select 1 from public.registration_players where registration_id = $1 and is_live", [id])).toBe(0);
+    await expect(act("record_registration_payment", id)).rejects.toThrow("registration_not_confirmed");
+  });
+
+  it("no cancela a una pareja que ya está en un sorteo", async () => {
+    const id = await one(
+      `select de.registration_id from public.draw_entries de
+        where not exists (select 1 from public.payments p where p.registration_id = de.registration_id) limit 1`,
+    );
+    await actAs(ADMIN);
+    await expect(act("cancel_registration", id)).rejects.toThrow("registration_in_draw");
+  });
+
+  it("solo la administración puede cobrar, anular o cancelar", async () => {
+    const id = await couple();
+    for (const [user, message] of [[JUGADOR, "not_admin"], [null, "permission denied"]] as const) {
+      for (const operation of ["record_registration_payment", "undo_registration_payment", "cancel_registration"]) {
+        await db.query("savepoint s");
+        await actAs(user);
+        await expect(act(operation, id)).rejects.toThrow(message);
+        await db.query("rollback to s");
+      }
     }
   });
 });

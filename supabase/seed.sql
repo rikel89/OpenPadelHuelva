@@ -84,7 +84,6 @@ declare
   v_first text;
   v_surname text;
   v_confirmed integer;
-  v_status public.registration_status;
 begin
   for v_tc in
     select tc.id, c.slug, c.gender, tc.price_cents
@@ -96,18 +95,15 @@ begin
       when 'quinta-masculina' then 8 when 'cuarta-masculina' then 6
       when 'tercera-masculina' then 5 when 'segunda-masculina' then 3
       when 'cuarta-quinta-femenina' then 7 else 4 end;
-    for v_pair in 1 .. least(v_confirmed + 1, 8) loop
-      v_status := case when v_pair <= v_confirmed then 'confirmed' else 'pending_payment' end;
+    for v_pair in 1 .. v_confirmed loop
       v_registration := gen_random_uuid();
-      insert into public.registrations
-        (id, tournament_category_id, status, price_cents, hold_expires_at, confirmed_at)
-      values (v_registration, v_tc.id, v_status, v_tc.price_cents,
-        case when v_status = 'pending_payment' then now() + interval '1 day' end,
-        case when v_status = 'confirmed' then now() end);
-      insert into public.payments (registration_id, method, status, amount_cents, paid_at)
-      values (v_registration, case when v_pair = 2 then 'manual' else 'stripe' end::public.payment_method,
-        case when v_status = 'confirmed' then 'succeeded' else 'pending' end::public.payment_status,
-        v_tc.price_cents, case when v_status = 'confirmed' then now() end);
+      insert into public.registrations (id, tournament_category_id, status, price_cents, confirmed_at)
+      values (v_registration, v_tc.id, 'confirmed', v_tc.price_cents, now());
+      -- Se cobra el día del torneo: solo algunas parejas han pagado ya.
+      if v_pair <= 2 then
+        insert into public.payments (registration_id, method, status, amount_cents, paid_at)
+        values (v_registration, 'manual', 'succeeded', v_tc.price_cents, now());
+      end if;
       for v_slot in 1 .. 2 loop
         v_first := case when v_tc.gender = 'male'
           then v_male[v_n % 16 + 1] else v_female[v_n % 16 + 1] end;

@@ -43,14 +43,14 @@ erDiagram
   courts ||--o{ matches : aloja
 ```
 
-Además: `staff_members` (permisos), `stripe_events` (idempotencia del webhook) y `audit_log` (cambios relevantes).
+Además: `staff_members` (permisos), `stripe_events` (sin uso, para el pago en línea) y `audit_log` (cambios relevantes).
 
 ## Decisiones técnicas
 
 - **Identidad del jugador:** el correo, normalizado y único. La cuenta se vincula al perfil solo cuando el correo está verificado. Si alguien inscribe a una persona existente con otros datos, se guardan aparte para revisión, sin sobrescribir ni avisar.
-- **Reservas:** ocupan plaza mientras `hold_expires_at` sea futuro. Caducan solas, sin tarea programada. El mínimo es 30 minutos porque es el de una sesión de Stripe Checkout.
-- **Alta de una pareja:** `create_pair_registration` hace todo en una transacción y solo la puede llamar el servidor con la clave secreta. Atiende las altas de un torneo de una en una y repetir el mismo envío devuelve la misma reserva.
-- **Página de la reserva:** se abre con `access_token`, un enlace secreto distinto del `id`, que puede ser público.
+- **Cobro:** la inscripción se confirma al enviarla y se paga el día del torneo. `record_registration_payment`, `undo_registration_payment` y `cancel_registration` comprueban que quien llama es administrador y lo anotan en `audit_log`. Una inscripción cobrada o sorteada no se cancela. `pending_payment` y `hold_expires_at` no se usan: quedan para un posible pago en línea.
+- **Alta de una pareja:** `create_pair_registration` hace todo en una transacción y solo la puede llamar el servidor con la clave secreta. Atiende las altas de un torneo de una en una y repetir el mismo envío devuelve la misma inscripción.
+- **Página de la inscripción:** se abre con `access_token`, un enlace secreto distinto del `id`, que puede ser público.
 - **Nombres con datos dudosos:** si los datos enviados no coinciden con el perfil, la pareja ve el nombre que se escribió. Con el del perfil se podría averiguar de quién es un correo.
 - **Aforo:** un trigger bloquea la fila de la categoría, de modo que dos altas simultáneas no comparten la última plaza.
 - **Cambios de aforo y categorías:** las plazas no bajan de las ocupadas y una categoría con inscripciones no se quita. Lo garantiza la base de datos, y el panel guarda todas las categorías de un torneo en una sola transacción.
@@ -60,7 +60,7 @@ Además: `staff_members` (permisos), `stripe_events` (idempotencia del webhook) 
 - **Sustituciones:** cierran la fila anterior y crean otra. El histórico no se pierde.
 - **Acceso:** enlace por correo que se confirma con un botón. Así un antivirus de correo que visite el enlace no lo gasta.
 - **Permisos:** `proxy.ts` solo desvía a quien no ha entrado. `requireAdmin` valida en cada página y RLS lo repite en la base de datos.
-- **Escrituras sensibles:** inscripciones, pagos y resultados no se pueden modificar desde la API pública, ni siquiera con cuenta de administración. Pasarán por el servidor.
+- **Escrituras sensibles:** inscripciones, pagos y resultados no se pueden modificar desde la API pública, ni siquiera con cuenta de administración. Pasan por funciones que validan los permisos.
 
 ## Diseño
 

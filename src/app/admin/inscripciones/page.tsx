@@ -8,8 +8,9 @@ import { formatCents } from "@/lib/money";
 import { listRegistrations } from "@/modules/admin/queries";
 import { selectTournament } from "@/modules/admin/select-tournament";
 import { requireAdmin } from "@/modules/auth/session";
-import { registrationLabel } from "@/modules/labels";
+import { REGISTRATION_STATUS } from "@/modules/labels";
 import { listTournaments } from "@/modules/tournaments/queries";
+import { RegistrationActions } from "./registration-actions";
 
 export const metadata: Metadata = { title: "Inscripciones" };
 
@@ -24,8 +25,10 @@ export default async function AdminRegistrationsPage({
     typeof torneo === "string" ? torneo : undefined,
     new Date().toISOString().slice(0, 10),
   );
-  const now = new Date();
   const registrations = selected ? await listRegistrations(selected.id) : [];
+  const confirmed = registrations.filter((row) => row.status === "confirmed");
+  const total = (rows: typeof registrations) =>
+    formatCents(rows.reduce((sum, row) => sum + row.price_cents, 0));
 
   return (
     <>
@@ -37,6 +40,12 @@ export default async function AdminRegistrationsPage({
           basePath="/admin/inscripciones"
         />
       )}
+      {confirmed.length > 0 && (
+        <p className="mt-6 text-lg">
+          <strong>{total(confirmed.filter((row) => row.isPaid))}</strong> cobrados y{" "}
+          <strong>{total(confirmed.filter((row) => !row.isPaid))}</strong> por cobrar
+        </p>
+      )}
       <div className="mt-6">
         {registrations.length > 0 ? (
           <Table>
@@ -47,19 +56,21 @@ export default async function AdminRegistrationsPage({
                 <TableHead className="hidden lg:table-cell">Referencia</TableHead>
                 <TableHead className="hidden lg:table-cell">Fecha</TableHead>
                 <TableHead className="hidden md:table-cell">Importe</TableHead>
-                <TableHead>Estado</TableHead>
+                <TableHead className="hidden sm:table-cell">Estado</TableHead>
+                <TableHead>Cobro</TableHead>
               </tr>
             </TableHeader>
             <TableBody>
               {registrations.map((row) => {
-                const status = registrationLabel(row, now);
+                const status = REGISTRATION_STATUS[row.status];
                 const category = row.tournament_categories.categories.short_name;
-                const manual = row.payments.some((p) => p.method === "manual" && p.status === "succeeded");
                 return (
                   <tr key={row.id}>
                     <TableCell>
                       <span className="font-semibold">{row.pair}</span>
-                      <span className="mt-1 block text-xs text-muted-foreground md:hidden">{category}</span>
+                      <span className="mt-1 block text-xs text-muted-foreground md:hidden">
+                        {category}, {formatCents(row.price_cents)}
+                      </span>
                       {row.registration_submissions.some((s) => s.needs_review) && (
                         <span className="mt-1 block text-xs font-semibold text-[#5c3d00]">
                           Los datos enviados no coinciden con el perfil
@@ -78,10 +89,28 @@ export default async function AdminRegistrationsPage({
                     </TableCell>
                     <TableCell className="hidden tabular-nums md:table-cell">
                       {formatCents(row.price_cents)}
-                      {manual && <span className="block text-xs text-muted-foreground">Cobro manual</span>}
+                    </TableCell>
+                    <TableCell className="hidden sm:table-cell">
+                      <Badge variant={status.variant}>{status.text}</Badge>
                     </TableCell>
                     <TableCell>
-                      <Badge variant={status.variant}>{status.text}</Badge>
+                      {row.status === "confirmed" ? (
+                        <>
+                          {row.isPaid && (
+                            <Badge variant="info" className="mb-2">
+                              Pagada
+                            </Badge>
+                          )}
+                          <RegistrationActions
+                            id={row.id}
+                            pair={row.pair}
+                            isPaid={row.isPaid}
+                            isFree={row.price_cents === 0}
+                          />
+                        </>
+                      ) : (
+                        <span className="text-sm text-muted-foreground sm:hidden">{status.text}</span>
+                      )}
                     </TableCell>
                   </tr>
                 );
