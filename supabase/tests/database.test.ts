@@ -63,6 +63,16 @@ async function register(
   }
   return id;
 }
+/** Partidos y parejas de los cuadros publicados, vistos sin restricciones de permisos. */
+const publishedMatches = () =>
+  count("select 1 from public.matches m join public.draws d on d.id = m.draw_id where d.status = 'published'");
+const publishedPairs = (tournament: string) =>
+  count(
+    `select distinct de.registration_id from public.draw_entries de join public.draws d on d.id = de.draw_id
+       join public.tournament_categories tc on tc.id = d.tournament_category_id
+      where d.status = 'published' and tc.tournament_id = $1`,
+    [tournament],
+  );
 const checkDeferred = () => db.query("set constraints all immediate");
 
 async function actAs(userId: string | null) {
@@ -232,6 +242,13 @@ describe("sorteo y pagos", () => {
 });
 
 describe("sorteos y resultados", () => {
+  /** Categoría con 12 parejas propias: no depende de los datos de demostración que haya. */
+  const twelvePairs = async () => {
+    const tc = await category(PRIMAVERA, "cuarta-masculina");
+    await db.query("update public.tournament_categories set capacity = 16 where id = $1", [tc]);
+    for (let i = 0; i < 12; i++) await register(tc, [await player(), await player()]);
+    return tc;
+  };
   const confirmed = async (tc: string) =>
     (
       await db.query("select id from public.registrations where tournament_category_id = $1 and status = 'confirmed'", [tc])
@@ -287,7 +304,7 @@ describe("sorteos y resultados", () => {
   };
 
   it("un torneo de 12 parejas se juega entero y lo guardado coincide siempre con el motor", async () => {
-    const drawId = await saveDraft(await category(ENERO, "cuarta-masculina"));
+    const drawId = await saveDraft(await twelvePairs());
     await publish(drawId);
     for (let played = 0; ; played++) {
       const { rows, states } = await load(drawId);
@@ -309,7 +326,7 @@ describe("sorteos y resultados", () => {
   });
 
   it("corregir un resultado limpia los partidos afectados y lo anterior queda en el registro", async () => {
-    const drawId = await saveDraft(await category(ENERO, "cuarta-masculina"));
+    const drawId = await saveDraft(await twelvePairs());
     await publish(drawId);
     const { states } = await load(drawId);
     const first = states.find(({ status }) => status === "ready")!.node.id;
@@ -329,7 +346,7 @@ describe("sorteos y resultados", () => {
   });
 
   it("quien anota sobre un cuadro que ya ha cambiado no pisa el resultado del otro", async () => {
-    const drawId = await saveDraft(await category(ENERO, "cuarta-masculina"));
+    const drawId = await saveDraft(await twelvePairs());
     await rejected(() => record(drawId), "draw_changed"); // Un borrador no admite resultados.
     await publish(drawId);
     const before = await version(drawId);
@@ -338,7 +355,7 @@ describe("sorteos y resultados", () => {
   });
 
   it("no guarda ni publica un sorteo que no tenga justo a las parejas confirmadas", async () => {
-    const tc = await category(ENERO, "cuarta-masculina");
+    const tc = await twelvePairs();
     const all = await confirmed(tc);
     await rejected(() => saveDraft(tc, all.slice(1)), "entries_changed");
     const drawId = await saveDraft(tc);
@@ -347,7 +364,7 @@ describe("sorteos y resultados", () => {
   });
 
   it("publicar cierra la categoría y sustituye al cuadro anterior mientras no se haya jugado", async () => {
-    const tc = await category(ENERO, "cuarta-masculina");
+    const tc = await twelvePairs();
     const first = await saveDraft(tc);
     const again = await saveDraft(tc);
     expect(await count("select 1 from public.draws where id = $1", [first])).toBe(0);
@@ -361,7 +378,7 @@ describe("sorteos y resultados", () => {
   });
 
   it("un borrador no se ve en la web, y se puede descartar", async () => {
-    const drawId = await saveDraft(await category(ENERO, "cuarta-masculina"));
+    const drawId = await saveDraft(await twelvePairs());
     for (const [user, visible] of [[null, 0], [JUGADOR, 0], [ADMIN, 1]] as const) {
       await db.query("savepoint rol");
       await actAs(user);
@@ -879,15 +896,20 @@ describe("permisos (RLS)", () => {
   });
 
   it("una visita ve torneos publicados y plazas, pero no borradores ni listados de parejas", async () => {
+    const matches = await publishedMatches();
+    expect(matches).toBeGreaterThan(0);
+    const pairs = await publishedPairs(ENERO);
     await actAs(null);
     expect(await count("select 1 from public.tournaments")).toBe(2);
     expect(await count("select 1 from public.tournament_availability($1)", [ENERO])).toBe(6);
-    // Solo se conocen las ocho parejas del cuadro publicado.
-    expect(await count("select 1 from public.visible_pairs($1)", [ENERO])).toBe(8);
-    expect(await count("select 1 from public.matches")).toBe(10);
+    // Solo se conocen las parejas de los cuadros publicados.
+    expect(await count("select 1 from public.visible_pairs($1)", [ENERO])).toBe(pairs);
+    expect(await count("select 1 from public.matches")).toBe(matches);
   });
 
   it("si el torneo lo permite, las parejas confirmadas y los cuadros pasan a ser públicos", async () => {
+    const matches = await publishedMatches();
+    expect(matches).toBeGreaterThan(0);
     await db.query("update public.tournaments set pairs_public = true, draws_public = true where id = $1", [ENERO]);
     const confirmed = await count(
       `select 1 from public.registrations r join public.tournament_categories tc on tc.id = r.tournament_category_id
@@ -896,17 +918,19 @@ describe("permisos (RLS)", () => {
     );
     await actAs(null);
     expect(await count("select 1 from public.visible_pairs($1)", [ENERO])).toBe(confirmed);
-    expect(await count("select 1 from public.matches")).toBe(10);
+    expect(await count("select 1 from public.matches")).toBe(matches);
   });
 
   it("un jugador ve lo suyo y su cuadro, nunca los datos personales ajenos", async () => {
+    const matches = await publishedMatches();
+    expect(matches).toBeGreaterThan(0);
     await actAs(JUGADOR);
     expect(await count("select 1 from public.player_private")).toBe(1);
     expect(await count("select 1 from public.registrations")).toBe(1);
     expect(await count("select 1 from public.registration_players")).toBe(2);
     expect(await count("select 1 from public.payments")).toBe(0);
     expect(await count("select 1 from public.staff_members")).toBe(0);
-    expect(await count("select 1 from public.matches")).toBe(10);
+    expect(await count("select 1 from public.matches")).toBe(matches);
   });
 
   it("un jugador no puede darse permisos, confirmar su pago ni editar torneos", async () => {
