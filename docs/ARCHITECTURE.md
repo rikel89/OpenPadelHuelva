@@ -50,6 +50,10 @@ Además: `staff_members` (permisos), `stripe_events` (idempotencia del webhook) 
 - **Identidad del jugador:** el correo, normalizado y único. La cuenta se vincula al perfil solo cuando el correo está verificado. Si alguien inscribe a una persona existente con otros datos, se guardan aparte para revisión, sin sobrescribir ni avisar.
 - **Reservas:** ocupan plaza mientras `hold_expires_at` sea futuro. Caducan solas, sin tarea programada. El mínimo es 30 minutos porque es el de una sesión de Stripe Checkout.
 - **Aforo:** un trigger bloquea la fila de la categoría, de modo que dos altas simultáneas no comparten la última plaza.
+- **Cambios de aforo y categorías:** las plazas no bajan de las ocupadas y una categoría con inscripciones no se quita. Lo garantiza la base de datos, y el panel guarda todas las categorías de un torneo en una sola transacción.
+- **Estado del torneo:** los cambios posibles están en `modules/tournaments/status.ts`. Un torneo con inscripciones no vuelve a borrador, porque sus jugadores dejarían de verlo.
+- **Dirección web del torneo:** sale del nombre y se fija al publicar, para no romper enlaces compartidos.
+- **Registro de cambios:** un trigger anota en `audit_log` quién cambió qué en torneos y categorías.
 - **Sustituciones:** cierran la fila anterior y crean otra. El histórico no se pierde.
 - **Acceso:** enlace por correo que se confirma con un botón. Así un antivirus de correo que visite el enlace no lo gasta.
 - **Permisos:** `proxy.ts` solo desvía a quien no ha entrado. `requireAdmin` valida en cada página y RLS lo repite en la base de datos.

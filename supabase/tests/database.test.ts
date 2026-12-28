@@ -6,6 +6,7 @@ const connectionString =
   process.env.TEST_DATABASE_URL ?? "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
 const ENERO = "70000000-0000-4000-8000-000000000001";
 const PRIMAVERA = "70000000-0000-4000-8000-000000000002";
+const VERANO = "70000000-0000-4000-8000-000000000003";
 const ADMIN = "a0000000-0000-4000-8000-000000000001";
 const JUGADOR = "a0000000-0000-4000-8000-000000000002";
 
@@ -224,6 +225,120 @@ describe("sorteo y pagos", () => {
     const insert = "insert into public.stripe_events (id, type) values ('evt_1', 'x') on conflict do nothing";
     expect((await db.query(insert)).rowCount).toBe(1);
     expect((await db.query(insert)).rowCount).toBe(0);
+  });
+});
+
+describe("gestión de torneos", () => {
+  const save = (tournament: string, rows: Record<string, unknown>[]) =>
+    db.query("select public.save_tournament_categories($1, $2)", [tournament, JSON.stringify(rows)]);
+  const catalog = (slug: string) => one("select id from public.categories where slug = $1", [slug]);
+  const row = async (slug: string, changes = {}) => ({
+    category_id: await catalog(slug),
+    included: true,
+    capacity: 8,
+    price_cents: 4000,
+    is_open: true,
+    ...changes,
+  });
+
+  it("guarda, añade y quita categorías a la vez, sin tocar las que no se envían", async () => {
+    await db.query("delete from public.tournament_categories where id = $1", [
+      await category(PRIMAVERA, "segunda-masculina"),
+    ]);
+    const added = await row("segunda-masculina", { capacity: 12, price_cents: 3550 });
+    const removed = await row("tercera-masculina", { included: false });
+    const edited = await row("cuarta-masculina", { capacity: 16, is_open: false });
+    await actAs(ADMIN);
+    await save(PRIMAVERA, [added, removed, edited]);
+    const { rows } = await db.query(
+      `select c.slug, tc.capacity, tc.price_cents, tc.is_open
+         from public.tournament_categories tc join public.categories c on c.id = tc.category_id
+        where tc.tournament_id = $1 order by c.sort_order`,
+      [PRIMAVERA],
+    );
+    expect(rows).toHaveLength(5);
+    expect(rows.slice(0, 2)).toEqual([
+      { slug: "segunda-masculina", capacity: 12, price_cents: 3550, is_open: true },
+      { slug: "cuarta-masculina", capacity: 16, price_cents: 4000, is_open: false },
+    ]);
+  });
+
+  it("no baja las plazas por debajo de las ocupadas; las reservas caducadas no cuentan", async () => {
+    const tc = await category(PRIMAVERA);
+    for (const options of [{}, {}, { status: "pending_payment" }, { status: "pending_payment", hold: "-1 minute" }]) {
+      await register(tc, [await player(), await player()], options);
+    }
+    const quinta = await row("quinta-masculina");
+    await actAs(ADMIN);
+    await save(PRIMAVERA, [{ ...quinta, capacity: 3 }]);
+    await expect(save(PRIMAVERA, [{ ...quinta, capacity: 2 }])).rejects.toMatchObject({
+      message: "capacity_below_taken",
+      detail: quinta.category_id,
+    });
+  });
+
+  it("si una categoría falla, no se guarda ninguna", async () => {
+    const quinta = await row("quinta-masculina", { included: false });
+    const cuarta = await row("cuarta-masculina", { price_cents: 9900 });
+    await actAs(ADMIN);
+    await db.query("savepoint s");
+    await expect(save(ENERO, [cuarta, quinta])).rejects.toMatchObject({
+      message: "category_has_registrations",
+      detail: quinta.category_id,
+    });
+    await db.query("rollback to s");
+    expect(
+      await count("select 1 from public.tournament_categories where tournament_id = $1 and price_cents = 9900", [ENERO]),
+    ).toBe(0);
+  });
+
+  it("cambiar el precio no altera las inscripciones ya hechas", async () => {
+    const tc = await category(ENERO);
+    await db.query("update public.tournament_categories set price_cents = 9900 where id = $1", [tc]);
+    expect(
+      await count("select 1 from public.registrations where tournament_category_id = $1 and price_cents <> 4000", [tc]),
+    ).toBe(0);
+  });
+
+  it("un torneo con inscripciones no puede volver a borrador; sin ellas, sí", async () => {
+    const toDraft = "update public.tournaments set status = 'draft' where id = $1";
+    await actAs(ADMIN);
+    expect((await db.query(toDraft, [PRIMAVERA])).rowCount).toBe(1);
+    await expect(db.query(toDraft, [ENERO])).rejects.toThrow("tournament_has_registrations");
+  });
+
+  it("solo se eliminan borradores", async () => {
+    await actAs(ADMIN);
+    await db.query("select public.delete_draft_tournament($1)", [VERANO]);
+    expect(await count("select 1 from public.tournaments where id = $1", [VERANO])).toBe(0);
+    await expect(db.query("select public.delete_draft_tournament($1)", [PRIMAVERA])).rejects.toThrow("not_a_draft");
+  });
+
+  it("registra quién cambió qué, y no anota lo que queda igual", async () => {
+    await actAs(ADMIN);
+    const update = "update public.tournaments set name = 'Nuevo nombre' where id = $1";
+    await db.query(update, [PRIMAVERA]);
+    await db.query(update, [PRIMAVERA]);
+    const { rows } = await db.query(
+      "select actor_id, action, changes from public.audit_log where entity = 'tournaments' and entity_id = $1 and action = 'update'",
+      [PRIMAVERA],
+    );
+    expect(rows).toEqual([
+      { actor_id: ADMIN, action: "update", changes: { name: { old: "Torneo de Primavera", new: "Nuevo nombre" } } },
+    ]);
+  });
+
+  it("un jugador o una visita no pueden usar las operaciones del panel", async () => {
+    const quinta = await row("quinta-masculina", { capacity: 100 });
+    for (const [user, message] of [[JUGADOR, "not_admin"], [null, "permission denied"]] as const) {
+      await db.query("savepoint s");
+      await actAs(user);
+      await expect(save(PRIMAVERA, [quinta])).rejects.toThrow(message);
+      await db.query("rollback to s");
+      await actAs(user);
+      await expect(db.query("select public.delete_draft_tournament($1)", [VERANO])).rejects.toThrow(message);
+      await db.query("rollback to s");
+    }
   });
 });
 

@@ -114,3 +114,68 @@ export async function listPlayers({ search, page }: { search: string; page: numb
   if (error) throw new Error("No se han podido cargar los jugadores", { cause: error });
   return { players: data, total: count ?? 0 };
 }
+
+export async function listCatalog() {
+  const supabase = await createClient();
+  return unwrap(
+    await supabase
+      .from("categories")
+      .select("id, name, short_name, gender, sort_order, is_active")
+      .order("sort_order")
+      .order("name"),
+    "las categorías",
+  );
+}
+
+export async function listClubs() {
+  const supabase = await createClient();
+  return unwrap(await supabase.from("clubs").select("id, name, city").order("name"), "los clubes");
+}
+
+/** Torneo con todo lo que edita el panel, o null si no existe. */
+export async function getManagedTournament(id: string) {
+  const supabase = await createClient();
+  const [tournament, availability, catalog] = await Promise.all([
+    supabase
+      .from("tournaments")
+      .select(
+        `id, slug, name, status, description, regulations, club_id, starts_on, ends_on,
+         registration_opens_at, registration_closes_at,
+         tournament_categories (id, category_id, capacity, price_cents, is_open, registrations (count))`,
+      )
+      .eq("id", id)
+      .maybeSingle(),
+    getAvailability(id),
+    listCatalog(),
+  ]);
+  if (tournament.error) {
+    throw new Error("No se ha podido cargar el torneo", { cause: tournament.error });
+  }
+  if (!tournament.data) return null;
+
+  const { tournament_categories: offered, ...fields } = tournament.data;
+  const offeredByCategory = new Map(offered.map((row) => [row.category_id, row]));
+  const categories = catalog
+    // Una categoría retirada del catálogo sigue en los torneos que ya la ofrecen.
+    .filter((category) => category.is_active || offeredByCategory.has(category.id))
+    .map((category) => {
+      const row = offeredByCategory.get(category.id);
+      const places = row && availability.get(row.id);
+      return {
+        id: category.id,
+        name: category.name,
+        included: row !== undefined,
+        capacity: row?.capacity ?? null,
+        priceCents: row?.price_cents ?? null,
+        isOpen: row?.is_open ?? true,
+        taken: places ? places.confirmed + places.held : 0,
+        // Incluye las canceladas: también forman parte del histórico.
+        hasRegistrations: (row?.registrations[0]?.count ?? 0) > 0,
+      };
+    });
+  return {
+    ...fields,
+    categories,
+    hasRegistrations: categories.some((category) => category.hasRegistrations),
+  };
+}

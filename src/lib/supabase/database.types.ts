@@ -475,7 +475,13 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "tournament_availability":
+            "delete_draft_tournament":
+{ Args: { "p_tournament_id": string }; Returns: undefined
+                           },
+"save_tournament_categories":
+{ Args: { "p_categories": Json,"p_tournament_id": string }; Returns: undefined
+                           },
+"tournament_availability":
 { Args: { "p_tournament_id": string }; Returns: {
               "available": number,"capacity": number,"confirmed": number,"held": number,"tournament_category_id": string
             }[]
