@@ -24,3 +24,9 @@ export const BRACKET_LABEL: Record<Enums["bracket_kind"], string> = {
   main: "Absoluto",
   consolation: "Consolación",
 };
+
+export const CATEGORY_GENDER: Record<Enums["category_gender"], string> = {
+  male: "Masculina",
+  female: "Femenina",
+  mixed: "Mixta",
+};

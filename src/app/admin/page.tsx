@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { Settings } from "lucide-react";
 import { EmptyState, OccupancyBar } from "@/components/states";
 import { TournamentPicker } from "@/components/tournament-picker";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader } from "@/components/ui/table";
 import { formatDate, formatDateRange, formatTime } from "@/lib/dates";
 import { formatCents } from "@/lib/money";
@@ -29,6 +32,11 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
       <EmptyState
         title="Todavía no hay torneos"
         description="Cuando exista el primer torneo, aquí verás sus inscripciones, cobros y partidos."
+        action={
+          <Button asChild>
+            <Link href="/admin/torneos/nuevo">Crear el primer torneo</Link>
+          </Button>
+        }
       />
     );
   }
@@ -53,6 +61,12 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <h1 className="headline text-5xl md:text-6xl">{selected.name}</h1>
         <Badge variant={status.variant}>{status.text}</Badge>
+        <Button asChild className="sm:ml-auto">
+          <Link href={`/admin/torneos/${selected.id}`}>
+            <Settings aria-hidden />
+            Gestionar torneo
+          </Link>
+        </Button>
       </div>
       <p className="mt-2 text-muted-foreground">
         {formatDateRange(selected.starts_on, selected.ends_on)}

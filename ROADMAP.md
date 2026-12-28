@@ -14,13 +14,16 @@
 
 ## Fase 2. Torneos, inscripciones y pagos
 
-- [ ] Crear, editar, duplicar, publicar, cerrar y archivar torneos
-- [ ] Categorías, precios, plazas, premios, patrocinadores, carteles y normativa
+- [x] Crear, editar, publicar, finalizar, cancelar y archivar torneos
+- [x] Categorías configurables, precios, plazas, plazo de inscripción y normativa por torneo
+- [x] Registro de cambios de torneos y categorías
+- [ ] Duplicar torneos
+- [ ] Premios, patrocinadores y carteles
 - [ ] Formulario de inscripción de la pareja
 - [ ] Función transaccional de alta: cancela antes las reservas caducadas, reutiliza perfiles y no revela si existen
 - [ ] Stripe Checkout con tarjeta y Bizum
 - [ ] Webhook verificado e idempotente, incluido el pago fuera de plazo
-- [ ] Cobros manuales, devoluciones y registro de cambios
+- [ ] Cobros manuales y devoluciones, con registro de cambios
 - [ ] Ficha de jugador, corrección de datos y revisión de discrepancias
 - [ ] Área del jugador: parejas inscritas, cartel, premios y normativa
 - [ ] Límite de peticiones en acceso e inscripción
