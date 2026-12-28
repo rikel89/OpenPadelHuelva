@@ -342,6 +342,232 @@ describe("gestión de torneos", () => {
   });
 });
 
+describe("inscripción de parejas", () => {
+  type Person = Record<"first_name" | "last_name" | "email" | "phone" | "birth_date" | "display_name", string>;
+  const person = (changes: Partial<Person> = {}): Person => ({
+    first_name: "Ana",
+    last_name: "Prueba",
+    email: `${randomUUID()}@example.com`,
+    phone: "+34600000000",
+    birth_date: "1990-01-01",
+    display_name: "Ana P.",
+    ...changes,
+  });
+  const consents = [
+    { kind: "privacy", document_version: "v1" },
+    { kind: "regulations", document_version: "v1" },
+  ];
+  type Options = { key?: string; price?: number; notes?: string };
+  const submit = (
+    tc: string,
+    players: Person[],
+    { key = randomUUID(), price = 4000, notes = "" }: Options = {},
+    client: pg.Client = db,
+  ) =>
+    client
+      .query("select public.create_pair_registration($1, $2, $3, $4, $5, $6) as token", [
+        tc,
+        key,
+        price,
+        JSON.stringify(players),
+        JSON.stringify(consents),
+        notes,
+      ])
+      .then(({ rows }) => rows[0].token as string);
+  const rejected = async (promise: () => Promise<unknown>, message: string) => {
+    await db.query("savepoint s");
+    await expect(promise()).rejects.toThrow(message);
+    await db.query("rollback to s");
+  };
+  const byToken = async (token: string) =>
+    (await db.query("select * from public.registrations where access_token = $1", [token])).rows[0];
+  const expire = (token: string) =>
+    db.query("update public.registrations set hold_expires_at = now() - interval '1 minute' where access_token = $1", [token]);
+
+  // Primavera abre en marzo: para inscribir hay que adelantar el plazo.
+  beforeEach(() =>
+    db.query(
+      "update public.tournaments set registration_opens_at = now() - interval '1 day', registration_closes_at = now() + interval '1 day' where id = $1",
+      [PRIMAVERA],
+    ),
+  );
+
+  it("reserva la plaza sin confirmarla y guarda pareja, datos y consentimientos", async () => {
+    const tc = await category(PRIMAVERA);
+    const token = await submit(tc, [person(), person()], { notes: " Mejor por la tarde " });
+    await checkDeferred();
+    const row = await byToken(token);
+    expect(row).toMatchObject({
+      status: "pending_payment",
+      source: "online",
+      price_cents: 4000,
+      confirmed_at: null,
+      notes: "Mejor por la tarde",
+    });
+    expect(await one<number>("select extract(epoch from $1::timestamptz - now())::int / 60", [row.hold_expires_at])).toBe(35);
+    const { rows } = await db.query(
+      `select rp.slot, c.kind, c.accepted_in_person
+         from public.registration_consents c
+         join public.registration_players rp using (registration_id, player_id)
+        where registration_id = $1 order by rp.slot, c.kind`,
+      [row.id],
+    );
+    expect(rows).toEqual([
+      { slot: 1, kind: "regulations", accepted_in_person: true },
+      { slot: 1, kind: "privacy", accepted_in_person: true },
+      { slot: 2, kind: "regulations", accepted_in_person: false },
+      { slot: 2, kind: "privacy", accepted_in_person: false },
+    ]);
+  });
+
+  it("repetir la misma petición devuelve la misma reserva; con otros datos, se rechaza", async () => {
+    const tc = await category(PRIMAVERA);
+    const pair = [person(), person()];
+    const key = randomUUID();
+    const token = await submit(tc, pair, { key });
+    expect(await submit(tc, pair, { key })).toBe(token);
+    await rejected(() => submit(tc, [person(), person()], { key }), "idempotency_key_reused");
+    await expire(token);
+    await rejected(() => submit(tc, pair, { key }), "idempotency_key_reused");
+  });
+
+  it("reutiliza el perfil existente sin tocarlo y marca las diferencias para revisar", async () => {
+    const known = person({ first_name: "José", last_name: "Vega Ruiz", display_name: "José V." });
+    await submit(await category(PRIMAVERA), [known, person()]);
+    await submit(await category(ENERO, "segunda-masculina"), [
+      { ...known, first_name: "jose", last_name: "vega  ruiz" },
+      person(),
+    ]);
+    const other = await submit(await category(ENERO, "tercera-masculina"), [
+      person(),
+      person(),
+    ]);
+    expect(await count("select 1 from public.player_private where email = $1", [known.email])).toBe(1);
+    expect(await count("select 1 from public.registration_submissions where needs_review")).toBe(0);
+    await db.query("update public.registrations set status = 'cancelled' where access_token <> $1", [other]);
+    await submit(await category(ENERO, "tercera-masculina"), [
+      { ...known, last_name: "Otro", phone: "+34611111111" },
+      person(),
+    ]);
+    expect(await count("select 1 from public.registration_submissions where needs_review")).toBe(1);
+    expect(await one("select phone from public.player_private where email = $1", [known.email])).toBe(known.phone);
+  });
+
+  it("inscribir un correo ajeno no revela a quién pertenece, ni siquiera a la pareja", async () => {
+    const mine = person();
+    const user = randomUUID();
+    await db.query(
+      "insert into auth.users (id, email, aud, role, email_confirmed_at) values ($1, $2, 'authenticated', 'authenticated', now())",
+      [user, mine.email],
+    );
+    await submit(await category(PRIMAVERA), [
+      mine,
+      person({ email: "jugador@openpadel.test", first_name: "Inventado", display_name: "Inventado X." }),
+    ]);
+    await actAs(user);
+    const { rows } = await db.query("select player_one, player_two from public.visible_pairs($1)", [PRIMAVERA]);
+    expect(rows).toEqual([{ player_one: "Ana P.", player_two: "Inventado X." }]);
+    expect(await count("select 1 from public.player_private")).toBe(1);
+  });
+
+  it("rechaza a quien ya tiene pareja en la categoría, salvo que su reserva haya caducado", async () => {
+    const tc = await category(PRIMAVERA);
+    const shared = person();
+    const first = await submit(tc, [shared, person()]);
+    await rejected(() => submit(tc, [person(), shared]), "player_already_registered");
+    await expire(first);
+    await submit(tc, [person(), shared]);
+    await checkDeferred();
+    expect(await byToken(first)).toMatchObject({ status: "cancelled", close_reason: "hold_expired" });
+  });
+
+  it("varias categorías: bloqueado mientras no se decida, y según la regla después", async () => {
+    const shared = person();
+    const quinta = await category(PRIMAVERA);
+    const cuarta = await category(PRIMAVERA, "cuarta-masculina");
+    const first = await submit(quinta, [shared, person()]);
+    await rejected(() => submit(cuarta, [shared, person()]), "player_in_other_category");
+    await db.query("update public.tournaments set rules = '{\"allowMultipleCategories\": true}' where id = $1", [PRIMAVERA]);
+    await db.query("update public.tournament_categories set rules = '{\"allowMultipleCategories\": false}' where id = $1", [cuarta]);
+    await rejected(() => submit(cuarta, [shared, person()]), "player_in_other_category");
+    await expire(first);
+    await submit(cuarta, [shared, person()]);
+    await submit(await category(PRIMAVERA, "tercera-masculina"), [shared, person()]);
+  });
+
+  it("no admite altas fuera de plazo, en categorías cerradas o llenas, ni con otro precio", async () => {
+    const tc = await category(PRIMAVERA);
+    const pair = () => [person(), person()];
+    await rejected(() => submit(tc, pair(), { price: 3000 }), "price_changed");
+    await rejected(() => submit(randomUUID(), pair()), "category_not_available");
+    await rejected(() => submit(tc, [person()]), "pair_requires_two_players");
+    await db.query("savepoint estado");
+    for (const [change, message] of [
+      ["update public.tournament_categories set is_open = false where id = $1", "category_not_available"],
+      ["update public.tournaments set registration_closes_at = now() where id = (select tournament_id from public.tournament_categories where id = $1)", "registration_closed"],
+      ["update public.tournaments set registration_opens_at = now() + interval '1 hour' where id = (select tournament_id from public.tournament_categories where id = $1)", "registration_closed"],
+      ["update public.tournaments set status = 'in_progress' where id = (select tournament_id from public.tournament_categories where id = $1)", "registration_closed"],
+    ]) {
+      await db.query(change, [tc]);
+      await rejected(() => submit(tc, pair()), message);
+      await db.query("rollback to estado");
+    }
+    await db.query("update public.tournament_categories set capacity = 2 where id = $1", [tc]);
+    const first = await submit(tc, pair());
+    await submit(tc, pair());
+    await rejected(() => submit(tc, pair()), "category_full");
+    await expire(first);
+    await submit(tc, pair());
+  });
+
+  it("una categoría gratuita queda confirmada, porque no hay pago que esperar", async () => {
+    const tc = await category(PRIMAVERA);
+    await db.query("update public.tournament_categories set price_cents = 0 where id = $1", [tc]);
+    const row = await byToken(await submit(tc, [person(), person()], { price: 0 }));
+    expect(row).toMatchObject({ status: "confirmed", hold_expires_at: null });
+  });
+
+  it("solo el servidor puede inscribir", async () => {
+    const tc = await category(PRIMAVERA);
+    for (const user of [null, JUGADOR, ADMIN]) {
+      await db.query("savepoint rol");
+      await actAs(user);
+      await expect(submit(tc, [person(), person()])).rejects.toThrow("permission denied");
+      await db.query("rollback to rol");
+    }
+    await db.query("set local role service_role");
+    await submit(tc, [person(), person()]);
+  });
+
+  it("dos envíos simultáneos con un jugador en común no crean dos parejas", async () => {
+    const a = new pg.Client({ connectionString });
+    const b = new pg.Client({ connectionString });
+    await Promise.all([a.connect(), b.connect()]);
+    try {
+      // El Torneo de Enero ya está abierto. Las dos transacciones se deshacen al final.
+      const shared = person();
+      await a.query("begin");
+      await b.query("begin");
+      const first = await submit(await category(ENERO, "segunda-masculina"), [shared, person()], {}, a);
+      const second = submit(await category(ENERO, "tercera-masculina"), [shared, person()], {}, b).then(
+        () => "aceptada",
+        (error: Error) => error.message,
+      );
+      const early = await Promise.race([
+        second,
+        new Promise((resolve) => setTimeout(() => resolve("esperando"), 300)),
+      ]);
+      expect(early).toBe("esperando");
+      expect(first).toBeTruthy();
+      await a.query("rollback");
+      expect(await second).toBe("aceptada");
+    } finally {
+      await b.query("rollback");
+      await Promise.all([a.end(), b.end()]);
+    }
+  });
+});
+
 describe("cuentas", () => {
   it("vincula al jugador solo cuando el correo está verificado", async () => {
     const id = await player();

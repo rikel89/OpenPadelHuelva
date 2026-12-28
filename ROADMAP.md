@@ -19,14 +19,15 @@
 - [x] Registro de cambios de torneos y categorías
 - [ ] Duplicar torneos
 - [ ] Premios, patrocinadores y carteles
-- [ ] Formulario de inscripción de la pareja
-- [ ] Función transaccional de alta: cancela antes las reservas caducadas, reutiliza perfiles y no revela si existen
-- [ ] Stripe Checkout con tarjeta y Bizum
+- [x] Formulario de inscripción de la pareja
+- [x] Función transaccional de alta: cancela antes las reservas caducadas, reutiliza perfiles y no revela si existen
+- [x] Página de la reserva, con cuenta atrás y opción de liberar la plaza
+- [ ] Stripe Checkout con tarjeta y Bizum, en `inscripcion/[token]/payment-step.tsx`
 - [ ] Webhook verificado e idempotente, incluido el pago fuera de plazo
 - [ ] Cobros manuales y devoluciones, con registro de cambios
 - [ ] Ficha de jugador, corrección de datos y revisión de discrepancias
 - [ ] Área del jugador: parejas inscritas, cartel, premios y normativa
-- [ ] Límite de peticiones en acceso e inscripción
+- [ ] Límite de peticiones en acceso e inscripción. Sin él, un programa podría ocupar plazas con reservas falsas: imprescindible antes de abrir inscripciones reales
 
 ## Fase 3. Competición
 

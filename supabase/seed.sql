@@ -52,6 +52,10 @@ insert into public.tournaments (
   ('70000000-0000-4000-8000-000000000003', 'torneo-de-verano', 'Torneo de Verano', null,
    'draft', null, '2027-07-03', '2027-07-04', null, null, null, null);
 
+update public.tournaments
+   set regulations = 'Texto de ejemplo. La normativa real la redactará la organización.'
+ where id = '70000000-0000-4000-8000-000000000001';
+
 insert into public.tournament_categories (tournament_id, category_id, capacity, price_cents)
 select t.id, c.id, 8, 4000 from public.tournaments t cross join public.categories c;
 

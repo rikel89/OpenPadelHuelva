@@ -10,13 +10,14 @@ import { cn } from "@/lib/utils";
 import { signOut } from "@/modules/auth/actions";
 import { requireUser } from "@/modules/auth/session";
 import { roundName } from "@/modules/competition/rounds";
-import { BRACKET_LABEL, REGISTRATION_STATUS } from "@/modules/labels";
+import { BRACKET_LABEL, registrationLabel } from "@/modules/labels";
 import {
   getMyDraw,
   getMyPlayer,
   getMyRegistrations,
   type MyRegistration,
 } from "@/modules/players/queries";
+import { isHoldExpired } from "@/modules/registrations/eligibility";
 
 export const metadata: Metadata = { title: "Mi competición" };
 
@@ -68,7 +69,9 @@ export default async function PlayerPage() {
 }
 
 async function RegistrationPanel({ registration }: { registration: MyRegistration }) {
-  const status = REGISTRATION_STATUS[registration.status];
+  const now = new Date();
+  const status = registrationLabel(registration, now);
+  const awaitingPayment = registration.status === "pending_payment" && !isHoldExpired(registration, now);
   const { categories: category, tournaments: tournament } = registration.tournament_categories;
   const draw = registration.status === "confirmed" ? await getMyDraw(registration.id) : null;
 
@@ -86,6 +89,11 @@ async function RegistrationPanel({ registration }: { registration: MyRegistratio
         <p className="mt-4 font-semibold">{registration.pair}</p>
         <p className="text-sm text-muted-foreground">{category.short_name}</p>
         <p className="mt-4 text-sm text-muted-foreground">Referencia {registration.reference}</p>
+        {awaitingPayment && (
+          <Button asChild className="mt-4">
+            <Link href={`/inscripcion/${registration.access_token}`}>Ver la reserva</Link>
+          </Button>
+        )}
       </div>
 
       {draw?.next && (

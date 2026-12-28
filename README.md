@@ -13,7 +13,7 @@ Necesitas Node 22 o posterior y Docker.
 ```bash
 npm install
 npm run db:start            # Supabase local con migraciones y datos ficticios
-cp .env.example .env.local  # completa la clave publicable: npx supabase status
+cp .env.example .env.local  # completa las claves publicable y secreta: npx supabase status
 npm run dev
 ```
 

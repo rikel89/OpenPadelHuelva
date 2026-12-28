@@ -20,19 +20,20 @@ El cuadro real aportado tiene 8 parejas: quienes pierden en cuartos juegan las s
 
 | Cuestión | Dónde se configura | Qué bloquea |
 | --- | --- | --- |
-| ¿Se puede jugar en varias categorías del mismo torneo? | `allowMultipleCategories` | Alta de quien ya está en otra categoría |
+| ¿Se puede jugar en varias categorías del mismo torneo? | `allowMultipleCategories` | Alta de quien ya está en otra categoría: se rechaza |
 | Mínimo de parejas para que se juegue una categoría | `minPairs` | Cierre de inscripciones |
 | Máximo de parejas | `capacity`, por torneo y categoría | Nada |
-| ¿Hay edad mínima? ¿Qué autorización necesita un menor? | `minAge` | Alta de menores |
+| ¿Hay edad mínima, y a qué fecha se mide? ¿Qué autorización necesita un menor? | `minAge`, medida el día de la inscripción | Alta de menores de 18: se rechaza |
 | Política de cancelaciones y devoluciones | Sin definir | Devoluciones |
 | ¿Qué hacer si el pago llega con la reserva caducada y la categoría llena? | Sin definir | Webhook de Stripe |
+| ¿Cuánto se conservan los datos de quien reservó y no pagó? | Sin definir | Borrado de esos datos |
 | Duración de la reserva mientras se paga | `hold_minutes`, 35 por ahora | Nada |
 
 ## Identidad y privacidad
 
 - **Correo compartido.** El correo identifica a cada jugador y da acceso a sus datos, así que dos personas no pueden usar el mismo. ¿Es aceptable para familias?
-- **Consentimiento del compañero.** Una persona inscribe a las dos. ¿Basta con que acepte por ambos o el segundo jugador debe aceptar la normativa y la privacidad por su cuenta? Conviene consultarlo con quien lleve la protección de datos.
-- **Textos legales:** privacidad, normativa y condiciones de compra.
+- **Consentimiento del compañero.** Una persona inscribe a las dos. ¿Basta con que acepte por ambos o el segundo jugador debe aceptar la normativa y la privacidad por su cuenta? Conviene consultarlo con quien lleve la protección de datos. Por ahora, quien inscribe declara que tiene permiso y se guarda qué aceptó cada uno por sí mismo (`accepted_in_person`).
+- **Textos legales:** privacidad, normativa y condiciones de compra. `/privacidad` muestra un texto provisional que hay que sustituir antes de abrir inscripciones reales.
 - **Nombre público.** Ahora se muestra "Jesús R."; el cuadro real usa apellidos, como "Apellido - Apellido".
 
 ## Visibilidad
