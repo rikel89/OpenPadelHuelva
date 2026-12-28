@@ -378,7 +378,7 @@ describe("sorteos y resultados", () => {
   });
 
   it("al repetir el sorteo se mantienen las horas si el cuadro tiene la misma forma", async () => {
-    const tc = await category(ENERO, "quinta-masculina");
+    const tc = await twelvePairs();
     const times = (drawId: string) =>
       db
         .query(
@@ -387,13 +387,22 @@ describe("sorteos y resultados", () => {
           [drawId],
         )
         .then(({ rows }) => rows);
-    const published = await one("select id from public.draws where tournament_category_id = $1", [tc]);
+    const published = await saveDraft(tc);
+    await publish(published);
+    await db.query(
+      `update public.matches set status = 'scheduled', scheduled_at = '2027-04-10T10:00:00Z',
+              court_id = (select id from public.courts limit 1)
+        where draw_id = $1 and status = 'pending'`,
+      [published],
+    );
     const before = await times(published);
-    expect(before.every(({ scheduled_at }) => scheduled_at !== null)).toBe(true);
-    const draft = await saveDraft(tc);
-    expect(await times(draft)).toEqual(before);
-    await db.query("update public.tournament_categories set capacity = 16 where id = $1", [tc]);
-    await register(tc, [await player(), await player()]);
+    expect(before.filter(({ status }) => status === "scheduled").length).toBeGreaterThan(11);
+    expect(await times(await saveDraft(tc))).toEqual(before);
+    await db.query(
+      `update public.registrations set status = 'cancelled' where id in
+         (select id from public.registrations where tournament_category_id = $1 limit 4)`,
+      [tc],
+    );
     expect((await times(await saveDraft(tc))).some(({ scheduled_at }) => scheduled_at !== null)).toBe(false);
   });
 
@@ -428,19 +437,33 @@ describe("sorteos y resultados", () => {
 });
 
 describe("pistas y horarios", () => {
-  const CLUB = "c0000000-0000-4000-8000-000000000001";
-  const version = () => one<number>("select schedule_version from public.tournaments where id = $1", [ENERO]);
-  const court = (name: string) => one("select id from public.courts where club_id = $1 and name = $2", [CLUB, name]);
-  const match = (bracket: string, round: number, position = 1) =>
-    one(
-      `select m.id from public.matches m join public.draws d on d.id = m.draw_id
-        where d.status = 'published' and m.bracket = $1::public.bracket_kind and m.round = $2 and m.position = $3`,
-      [bracket, round, position],
+  /** Sede con cuatro pistas y un cuadro publicado propios: no depende de los datos que haya. */
+  const prepare = async () => {
+    const club = await one("insert into public.clubs (name, city) values ('Sede de prueba', 'Huelva') returning id");
+    await db.query(
+      "insert into public.courts (club_id, name, sort_order) select $1, 'Pista ' || n, n from generate_series(1, 4) n",
+      [club],
     );
+    await db.query("update public.tournaments set club_id = $1 where id = $2", [club, PRIMAVERA]);
+    const draw = await one(
+      `insert into public.draws (tournament_category_id, status, random_seed, rules_snapshot, published_at)
+       values ($1, 'published', 'prueba', '{}', now()) returning id`,
+      [await category(PRIMAVERA)],
+    );
+    const { rows: courts } = await db.query("select id from public.courts where club_id = $1 order by sort_order", [club]);
+    const match = (round: number, court: string | null) =>
+      one(
+        `insert into public.matches (draw_id, bracket, round, position, status, scheduled_at, court_id)
+         values ($1, 'main', $2, 1, 'scheduled', '2027-04-10T10:00:00Z', $3) returning id`,
+        [draw, round, court],
+      );
+    return { club, courts: courts.map(({ id }) => id as string), first: await match(1, courts[0].id), final: await match(2, null) };
+  };
+  const version = () => one<number>("select schedule_version from public.tournaments where id = $1", [PRIMAVERA]);
   const schedule = async (
     changes: { match_id: string; scheduled_at: string | null; court_id: string | null }[],
     expected?: number,
-    tournament = ENERO,
+    tournament = PRIMAVERA,
   ) =>
     db.query("select public.save_match_schedule($1, $2, $3, $4)", [
       tournament, expected ?? (await version()), ADMIN, JSON.stringify(changes),
@@ -452,10 +475,11 @@ describe("pistas y horarios", () => {
     await expect(run()).rejects.toThrow(message);
     await db.query("rollback to s");
   };
-  const AT = "2027-01-23T19:00:00Z";
+  const AT = "2027-04-10T19:00:00Z";
 
   it("pone, cambia y quita hora y pista, y anota cada cambio sin tocar el registro del torneo", async () => {
-    const [final, pista] = [await match("main", 3), await court("Pista 2")];
+    const { final, courts } = await prepare();
+    const pista = courts[1];
     const logged = () => count("select 1 from public.audit_log where entity = 'tournaments'");
     const before = await logged();
     await schedule([{ match_id: final, scheduled_at: AT, court_id: pista }]);
@@ -472,20 +496,19 @@ describe("pistas y horarios", () => {
   });
 
   it("no pisa el horario que otra persona ha cambiado, ni guarda a medias", async () => {
-    const final = await match("main", 3);
+    const { final } = await prepare();
     const change = { match_id: final, scheduled_at: AT, court_id: null };
     const seen = await version();
     await schedule([change]);
     await rejected(() => schedule([change], seen), "schedule_changed");
     await rejected(() => schedule([change, { ...change, match_id: randomUUID() }]), "schedule_changed");
-    await rejected(() => schedule([change], 1, PRIMAVERA), "schedule_changed");
+    await rejected(() => schedule([change], 1, ENERO), "schedule_changed");
     await db.query("update public.matches set status = 'cancelled' where id = $1", [final]);
     await rejected(() => schedule([change]), "schedule_changed");
   });
 
   it("solo admite pistas disponibles de la sede, y una pista necesita hora", async () => {
-    const [first, final] = [await match("main", 1), await match("main", 3)];
-    const [one1, two] = [await court("Pista 1"), await court("Pista 2")];
+    const { first, final, courts: [one1, two, three] } = await prepare();
     await db.query("update public.courts set is_active = false where id in ($1, $2)", [one1, two]);
     await rejected(() => schedule([{ match_id: final, scheduled_at: AT, court_id: two }]), "court_not_available");
     // Donde ya estaba, se mantiene al cambiar la hora.
@@ -493,15 +516,15 @@ describe("pistas y horarios", () => {
     const other = await one("insert into public.clubs (name, city) values ('Otra', 'Huelva') returning id");
     const foreign = await one("insert into public.courts (club_id, name) values ($1, 'Pista 1') returning id", [other]);
     await rejected(() => schedule([{ match_id: final, scheduled_at: AT, court_id: foreign }]), "court_not_available");
-    const three = await court("Pista 3");
     await rejected(() => schedule([{ match_id: final, scheduled_at: null, court_id: three }]), "court_not_available");
   });
 
   it("guarda la lista de pistas, permite intercambiar nombres y no borra las que tienen partidos", async () => {
+    const { club } = await prepare();
     const list = async () =>
-      (await db.query("select id, name, is_active from public.courts where club_id = $1 order by sort_order", [CLUB])).rows;
+      (await db.query("select id, name, is_active from public.courts where club_id = $1 order by sort_order", [club])).rows;
     const save = (rows: object[]) =>
-      db.query("select public.save_club_courts($1, $2)", [CLUB, JSON.stringify(rows)]);
+      db.query("select public.save_club_courts($1, $2)", [club, JSON.stringify(rows)]);
     await actAs(ADMIN);
     const [a, b, c, d] = await list();
     await save([{ ...a, name: b.name }, { ...b, name: a.name }, c, { ...d, is_active: false }, { id: null, name: "Central", is_active: true }]);
@@ -520,7 +543,7 @@ describe("pistas y horarios", () => {
       await db.query("savepoint rol");
       await actAs(user);
       await expect(
-        db.query("select public.save_match_schedule($1, 1, null, '[]')", [ENERO]),
+        db.query("select public.save_match_schedule($1, 1, null, '[]')", [PRIMAVERA]),
       ).rejects.toThrow("permission denied");
       await db.query("rollback to rol");
     }
