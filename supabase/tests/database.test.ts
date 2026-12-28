@@ -654,6 +654,30 @@ describe("cobros y cancelaciones desde el panel", () => {
   });
 });
 
+describe("límite de envíos", () => {
+  const allow = (client: string, action = "registration") =>
+    one<boolean>("select public.allow_request($1, $2, 2, 3)", [action, client]);
+  const age = (interval: string) =>
+    db.query("update private.request_attempts set attempted_at = attempted_at - $1::interval", [interval]);
+
+  it("limita por hora y por día, sin mezclar conexiones ni formularios", async () => {
+    expect([await allow("a"), await allow("a"), await allow("a")]).toEqual([true, true, false]);
+    expect(await allow("b")).toBe(true);
+    expect(await allow("a", "access")).toBe(true);
+    await age("61 minutes");
+    expect([await allow("a"), await allow("a")]).toEqual([true, false]);
+    await age("23 hours");
+    expect(await allow("a")).toBe(true);
+    // Lo que tiene más de un día se borra.
+    expect(await count("select 1 from private.request_attempts where attempted_at <= now() - interval '1 day'")).toBe(0);
+  });
+
+  it("solo lo usa el servidor", async () => {
+    await actAs(ADMIN);
+    await expect(allow("a")).rejects.toThrow("permission denied");
+  });
+});
+
 describe("cuentas", () => {
   it("vincula al jugador solo cuando el correo está verificado", async () => {
     const id = await player();

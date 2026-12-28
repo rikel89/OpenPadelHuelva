@@ -5,7 +5,9 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { today } from "@/lib/dates";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { getSessionUser } from "@/modules/auth/session";
 import { requireRules, resolveRules } from "@/modules/competition/rules";
+import { allowRequest } from "@/modules/limits/allow-request";
 import { publicDisplayName, type PlayerInput } from "@/modules/players/schema";
 import { formError, invalidForm, type FormState } from "@/modules/tournaments/form-state";
 import { getTournamentBySlug } from "@/modules/tournaments/queries";
@@ -15,6 +17,9 @@ import { PLAYER_SLOTS, pairFormSchema, readPairForm } from "./schema";
 
 const FAILED = "No se ha podido hacer la inscripción. Vuelve a intentarlo en unos minutos.";
 
+const TOO_MANY = formError(
+  "Desde esta conexión se han enviado muchas inscripciones seguidas. Espera una hora o avisa a la organización. No se ha guardado nada.",
+);
 const CLOSED = formError("El plazo de inscripción de este torneo no está abierto.");
 const CATEGORY_CLOSED = formError("No se ha hecho la inscripción.", {
   categoryId: "Esta categoría ya no admite inscripciones. Elige otra.",
@@ -78,6 +83,10 @@ export async function registerPair(slug: string, _: FormState, formData: FormDat
   if (Object.keys(ages).length > 0) {
     return formError("Revisa los campos marcados. No se ha guardado nada.", ages);
   }
+
+  // La organización puede inscribir a muchas parejas seguidas, por ejemplo las que llaman por teléfono.
+  const user = await getSessionUser();
+  if (!user?.isAdmin && !(await allowRequest("registration"))) return TOO_MANY;
 
   const { maxCategoriesPerPlayer } = requireRules(rules, "maxCategoriesPerPlayer");
   const supabase = createAdminClient();

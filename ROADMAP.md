@@ -27,7 +27,7 @@
 - Aparcado: pago en línea con Stripe, en la rama `claude/project-thread-mzwm0i`
 - [ ] Ficha de jugador, corrección de datos y revisión de discrepancias
 - [ ] Área del jugador: parejas inscritas, cartel, premios y normativa
-- [ ] Límite de peticiones en acceso e inscripción. Sin él, un programa podría llenar un torneo con inscripciones falsas, que ya no caducan: imprescindible antes de abrir inscripciones reales
+- [x] Límite de envíos por conexión en acceso e inscripción.
 
 ## Fase 3. Competición
 

@@ -475,7 +475,10 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "cancel_registration":
+            "allow_request":
+{ Args: { "p_action": string,"p_client_key": string,"p_max_per_day": number,"p_max_per_hour": number }; Returns: boolean
+                           },
+"cancel_registration":
 { Args: { "p_registration_id": string }; Returns: undefined
                            },
 "create_pair_registration":

@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 
 /** Cambia cuando se publique el texto legal definitivo (ver PENDING_DECISIONS.md). */
-export const PRIVACY_VERSION = "provisional-2026-12-28";
+export const PRIVACY_VERSION = "provisional-2026-12-29";
 
 /**
  * Textos que se aceptan al inscribirse. La normativa se identifica por su contenido: el registro

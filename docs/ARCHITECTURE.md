@@ -6,7 +6,7 @@ Una sola aplicación Next.js (App Router) sobre Supabase. Sin microservicios ni 
 src/
   app/            Rutas: (publica), acceso, auth/confirm, mi (jugador), admin
   components/     brand (logotipo y pista), ui (shadcn), piezas compartidas
-  modules/        Dominio: auth, tournaments, registrations, players, competition, admin
+  modules/        Dominio: auth, tournaments, registrations, players, competition, limits, admin
   lib/            Supabase, entorno, fechas, dinero
 supabase/         Migraciones, datos de demostración, plantilla de correo y pruebas SQL
 ```
@@ -50,6 +50,7 @@ Además: `staff_members` (permisos), `stripe_events` (sin uso, para el pago en l
 - **Identidad del jugador:** el correo, normalizado y único. La cuenta se vincula al perfil solo cuando el correo está verificado. Si alguien inscribe a una persona existente con otros datos, se guardan aparte para revisión, sin sobrescribir ni avisar.
 - **Cobro:** la inscripción se confirma al enviarla y se paga el día del torneo. `record_registration_payment`, `undo_registration_payment` y `cancel_registration` comprueban que quien llama es administrador y lo anotan en `audit_log`. Una inscripción cobrada o sorteada no se cancela. `pending_payment` y `hold_expires_at` no se usan: quedan para un posible pago en línea.
 - **Alta de una pareja:** `create_pair_registration` hace todo en una transacción y solo la puede llamar el servidor con la clave secreta. Atiende las altas de un torneo de una en una y repetir el mismo envío devuelve la misma inscripción.
+- **Límite de envíos:** `allow_request` cuenta en la base de datos los envíos de cada conexión: 8 inscripciones por hora y 20 al día; 20 enlaces de acceso por hora y 100 al día. La administración no tiene límite al inscribir. Frena a quien usa una conexión, no a quien reparta el ataque entre muchas. Los valores están en `modules/limits/allow-request.ts`.
 - **Página de la inscripción:** se abre con `access_token`, un enlace secreto distinto del `id`, que puede ser público.
 - **Nombres con datos dudosos:** si los datos enviados no coinciden con el perfil, la pareja ve el nombre que se escribió. Con el del perfil se podría averiguar de quién es un correo.
 - **Aforo:** un trigger bloquea la fila de la categoría, de modo que dos altas simultáneas no comparten la última plaza.
