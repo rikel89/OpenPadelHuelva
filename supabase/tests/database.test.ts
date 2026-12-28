@@ -477,13 +477,15 @@ describe("gestión de torneos", () => {
   });
 
   it("registra quién cambió qué, y no anota lo que queda igual", async () => {
+    // La base local puede tener cambios anteriores de este torneo.
+    const previous = await one("select coalesce(max(id), 0) from public.audit_log");
     await actAs(ADMIN);
     const update = "update public.tournaments set name = 'Nuevo nombre' where id = $1";
     await db.query(update, [PRIMAVERA]);
     await db.query(update, [PRIMAVERA]);
     const { rows } = await db.query(
-      "select actor_id, action, changes from public.audit_log where entity = 'tournaments' and entity_id = $1 and action = 'update'",
-      [PRIMAVERA],
+      "select actor_id, action, changes from public.audit_log where entity = 'tournaments' and entity_id = $1 and action = 'update' and id > $2",
+      [PRIMAVERA, previous],
     );
     expect(rows).toEqual([
       { actor_id: ADMIN, action: "update", changes: { name: { old: "Torneo de Primavera", new: "Nuevo nombre" } } },
