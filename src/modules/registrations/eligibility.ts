@@ -1,4 +1,6 @@
 /** Comprobaciones previas a inscribir. La base de datos repite las que dependen de otras parejas. */
+import { ageOn } from "@/lib/dates";
+import type { CompetitionRules } from "@/modules/competition/rules";
 
 export type RegistrationWindow = {
   tournamentStatus: string;
@@ -14,6 +16,17 @@ export function registrationWindow(input: RegistrationWindow, now: Date): Window
   if (now < new Date(input.opensAt)) return "not_open_yet";
   if (now >= new Date(input.closesAt)) return "closed";
   return "open";
+}
+
+/** Lo mismo a partir de una fila de `tournaments`. */
+export function tournamentWindow(
+  row: { status: string; registration_opens_at: string | null; registration_closes_at: string | null },
+  now: Date,
+): WindowState {
+  return registrationWindow(
+    { tournamentStatus: row.status, opensAt: row.registration_opens_at, closesAt: row.registration_closes_at },
+    now,
+  );
 }
 
 export type PairProblem = "same_email" | "same_person";
@@ -35,4 +48,21 @@ export function pairProblem(one: PairMember, two: PairMember): PairProblem | nul
     normalize(`${one.firstName} ${one.lastName}`) ===
       normalize(`${two.firstName} ${two.lastName}`) && one.birthDate === two.birthDate;
   return samePerson ? "same_person" : null;
+}
+
+const ADULT_AGE = 18;
+
+export type AgeProblem = { minAge: number; decided: boolean };
+
+/**
+ * Edad el día de la inscripción. Sin edad mínima decidida no se inscribe a menores, porque tampoco
+ * se sabe qué autorización necesitan (ver PENDING_DECISIONS.md).
+ */
+export function ageProblem(
+  birthDate: string,
+  today: string,
+  rules: Pick<CompetitionRules, "minAge">,
+): AgeProblem | null {
+  const minAge = rules.minAge ?? ADULT_AGE;
+  return ageOn(birthDate, today) < minAge ? { minAge, decided: rules.minAge !== undefined } : null;
 }

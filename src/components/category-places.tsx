@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
 import { formatCents } from "@/lib/money";
 import { cn } from "@/lib/utils";
 
@@ -8,7 +10,7 @@ type Category = {
   categories: { name: string; short_name: string; sort_order: number };
 };
 
-function placesText(available: number, isOpen: boolean) {
+export function placesText(available: number, isOpen: boolean) {
   if (!isOpen) return "Cerrada";
   if (available === 0) return "Completa";
   return available === 1 ? "Queda 1 plaza" : `Quedan ${available} plazas`;
@@ -17,10 +19,13 @@ function placesText(available: number, isOpen: boolean) {
 export function CategoryPlaces({
   categories,
   availability,
+  registerPath,
   className,
 }: {
   categories: Category[];
   availability: Map<string, { available: number }>;
+  /** Página de inscripción, solo si el plazo está abierto. */
+  registerPath?: string;
   className?: string;
 }) {
   const sorted = [...categories].sort((a, b) => a.categories.sort_order - b.categories.sort_order);
@@ -37,9 +42,21 @@ export function CategoryPlaces({
                 {formatCents(category.price_cents)} por pareja
               </p>
             </div>
-            <p className={cn("text-sm", canJoin ? "font-semibold text-blue" : "text-muted-foreground")}>
-              {placesText(available, category.is_open)}
-            </p>
+            <div className="flex flex-col items-end gap-2 sm:flex-row sm:items-center sm:gap-5">
+              <p className={cn("text-sm", canJoin ? "font-semibold text-blue" : "text-muted-foreground")}>
+                {placesText(available, category.is_open)}
+              </p>
+              {canJoin && registerPath && (
+                <Button asChild variant="outline">
+                  <Link
+                    href={`${registerPath}?categoria=${category.id}`}
+                    aria-label={`Inscribirse en ${category.categories.name}`}
+                  >
+                    Inscribirse
+                  </Link>
+                </Button>
+              )}
+            </div>
           </li>
         );
       })}

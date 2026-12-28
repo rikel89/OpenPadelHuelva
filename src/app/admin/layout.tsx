@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ClipboardList, House, LogOut, Trophy, UsersRound } from "lucide-react";
+import { ClipboardList, House, LogOut, Network, Trophy, UsersRound } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
 import { BottomNav, NavLink } from "@/components/nav-link";
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,7 @@ const SECTIONS = [
   { href: "/admin", label: "Resumen", icon: <House aria-hidden />, exact: true },
   { href: "/admin/torneos", label: "Torneos", icon: <Trophy aria-hidden /> },
   { href: "/admin/inscripciones", label: "Inscripciones", icon: <ClipboardList aria-hidden /> },
+  { href: "/admin/cuadros", label: "Cuadros", icon: <Network aria-hidden /> },
   { href: "/admin/jugadores", label: "Jugadores", icon: <UsersRound aria-hidden /> },
 ];
 

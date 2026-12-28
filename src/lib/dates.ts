@@ -35,6 +35,23 @@ export function formatDateRange(start: string, end: string): string {
   return start === end ? formatDate(start) : `${formatDate(start)} a ${formatDate(end)}`;
 }
 
+/** Instante en el formato de un campo `datetime-local`, en hora de Madrid. */
+export function toLocalInput(value: string | null): string {
+  if (!value) return "";
+  const [day, month, year] = formatDate(value).split("/");
+  return `${year}-${month}-${day}T${formatTime(value)}`;
+}
+
+/** Inverso de `toLocalInput`: PostgreSQL entiende la zona y resuelve el cambio de hora. */
+export function fromLocalInput(value: string): string {
+  return `${value.replace("T", " ")} ${TIME_ZONE}`;
+}
+
+/** Día de hoy en Madrid, como YYYY-MM-DD. */
+export function today(now: Date = new Date()): string {
+  return formatDate(now).split("/").reverse().join("-");
+}
+
 /** Edad cumplida en una fecha de referencia. Ambas en formato YYYY-MM-DD. */
 export function ageOn(birthDate: string, reference: string): number {
   const [by, bm, bd] = birthDate.split("-").map(Number);

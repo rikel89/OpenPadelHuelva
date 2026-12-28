@@ -86,6 +86,11 @@ async function RegistrationPanel({ registration }: { registration: MyRegistratio
         <p className="mt-4 font-semibold">{registration.pair}</p>
         <p className="text-sm text-muted-foreground">{category.short_name}</p>
         <p className="mt-4 text-sm text-muted-foreground">Referencia {registration.reference}</p>
+        {registration.status === "confirmed" && (
+          <Button asChild variant="outline" className="mt-4">
+            <Link href={`/inscripcion/${registration.access_token}`}>Ver la inscripción</Link>
+          </Button>
+        )}
       </div>
 
       {draw?.next && (
@@ -134,6 +139,9 @@ async function RegistrationPanel({ registration }: { registration: MyRegistratio
               );
             })}
           </ol>
+          <Button asChild variant="outline" className="mt-5">
+            <Link href={`/torneos/${tournament.slug}/cuadros?categoria=${category.slug}`}>Ver el cuadro</Link>
+          </Button>
         </section>
       )}
     </article>

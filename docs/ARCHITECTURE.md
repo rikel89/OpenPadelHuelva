@@ -6,7 +6,7 @@ Una sola aplicación Next.js (App Router) sobre Supabase. Sin microservicios ni 
 src/
   app/            Rutas: (publica), acceso, auth/confirm, mi (jugador), admin
   components/     brand (logotipo y pista), ui (shadcn), piezas compartidas
-  modules/        Dominio: auth, tournaments, registrations, players, competition, admin
+  modules/        Dominio: auth, tournaments, registrations, players, competition, limits, admin
   lib/            Supabase, entorno, fechas, dinero
 supabase/         Migraciones, datos de demostración, plantilla de correo y pruebas SQL
 ```
@@ -43,17 +43,35 @@ erDiagram
   courts ||--o{ matches : aloja
 ```
 
-Además: `staff_members` (permisos), `stripe_events` (idempotencia del webhook) y `audit_log` (cambios relevantes).
+Además: `staff_members` (permisos), `stripe_events` (sin uso, para el pago en línea) y `audit_log` (cambios relevantes).
 
 ## Decisiones técnicas
 
 - **Identidad del jugador:** el correo, normalizado y único. La cuenta se vincula al perfil solo cuando el correo está verificado. Si alguien inscribe a una persona existente con otros datos, se guardan aparte para revisión, sin sobrescribir ni avisar.
-- **Reservas:** ocupan plaza mientras `hold_expires_at` sea futuro. Caducan solas, sin tarea programada. El mínimo es 30 minutos porque es el de una sesión de Stripe Checkout.
+- **Cobro:** la inscripción se confirma al enviarla y se paga el día del torneo. `record_registration_payment`, `undo_registration_payment` y `cancel_registration` comprueban que quien llama es administrador y lo anotan en `audit_log`. Una inscripción cobrada o sorteada no se cancela. `pending_payment` y `hold_expires_at` no se usan: quedan para un posible pago en línea.
+- **Alta de una pareja:** `create_pair_registration` hace todo en una transacción y solo la puede llamar el servidor con la clave secreta. Atiende las altas de un torneo de una en una y repetir el mismo envío devuelve la misma inscripción.
+- **Límite de envíos:** `allow_request` cuenta en la base de datos los envíos de cada conexión: 8 inscripciones por hora y 20 al día; 20 enlaces de acceso por hora y 100 al día. La administración no tiene límite al inscribir. Frena a quien usa una conexión, no a quien reparta el ataque entre muchas. Los valores están en `modules/limits/allow-request.ts`.
+- **Página de la inscripción:** se abre con `access_token`, un enlace secreto distinto del `id`, que puede ser público.
+- **Nombres con datos dudosos:** si los datos enviados no coinciden con el perfil, la pareja ve el nombre que se escribió. Con el del perfil se podría averiguar de quién es un correo.
 - **Aforo:** un trigger bloquea la fila de la categoría, de modo que dos altas simultáneas no comparten la última plaza.
+- **Cambios de aforo y categorías:** las plazas no bajan de las ocupadas y una categoría con inscripciones no se quita. Lo garantiza la base de datos, y el panel guarda todas las categorías de un torneo en una sola transacción.
+- **Estado del torneo:** los cambios posibles están en `modules/tournaments/status.ts`. Un torneo con inscripciones no vuelve a borrador, porque sus jugadores dejarían de verlo.
+- **Dirección web del torneo:** sale del nombre y se fija al publicar, para no romper enlaces compartidos.
+- **Registro de cambios:** un trigger anota en `audit_log` quién cambió qué en torneos y categorías.
 - **Sustituciones:** cierran la fila anterior y crean otra. El histórico no se pierde.
 - **Acceso:** enlace por correo que se confirma con un botón. Así un antivirus de correo que visite el enlace no lo gasta.
 - **Permisos:** `proxy.ts` solo desvía a quien no ha entrado. `requireAdmin` valida en cada página y RLS lo repite en la base de datos.
-- **Escrituras sensibles:** inscripciones, pagos y resultados no se pueden modificar desde la API pública, ni siquiera con cuenta de administración. Pasarán por el servidor.
+- **Escrituras sensibles:** inscripciones, pagos y resultados no se pueden modificar desde la API pública, ni siquiera con cuenta de administración. Pasan por funciones que validan los permisos.
+
+## Motor de competición
+
+En `modules/competition`, sin dependencias de React, Next ni Supabase:
+
+- `draw.ts` sortea a partir de una semilla guardada y construye los partidos, con el destino de cada ganador y perdedor. Los BYE se reparten por el cuadro.
+- `bracket.ts` calcula el estado de todos los partidos a partir de los resultados. Una corrección vuelve a calcular el cuadro e indica qué resultados dejan de valer.
+- `score.ts` comprueba el marcador según el formato del torneo.
+
+El servidor guarda lo calculado con `save_draft_draw`, `publish_draw` y `save_match_result`, cada una en una transacción. Al sortear y al publicar, la base de datos comprueba que están justo las parejas confirmadas. `draws.version` impide que dos personas se pisen al anotar. Publicar cierra la categoría, y un cuadro con partidos jugados no se vuelve a sortear.
 
 ## Diseño
 

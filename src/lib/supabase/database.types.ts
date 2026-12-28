@@ -95,14 +95,14 @@ isOneToOne: false
                   ]
                 },"draws": {
                   Row: {
-                    "created_at": string,"id": string,"published_at": string | null,"random_seed": string,"rules_snapshot": NonNullable<Json>,"status": Database["public"]['Enums']["draw_status"],"tournament_category_id": string
+                    "created_at": string,"id": string,"published_at": string | null,"random_seed": string,"rules_snapshot": NonNullable<Json>,"status": Database["public"]['Enums']["draw_status"],"tournament_category_id": string,"version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"id"?: string,"published_at"?: string | null,"random_seed": string,"rules_snapshot": NonNullable<Json>,"status"?: Database["public"]['Enums']["draw_status"],"tournament_category_id": string
+                    "created_at"?: string,"id"?: string,"published_at"?: string | null,"random_seed": string,"rules_snapshot": NonNullable<Json>,"status"?: Database["public"]['Enums']["draw_status"],"tournament_category_id": string,"version"?: number
                   }
                   Update: {
-                    "created_at"?: string,"id"?: string,"published_at"?: string | null,"random_seed"?: string,"rules_snapshot"?: NonNullable<Json>,"status"?: Database["public"]['Enums']["draw_status"],"tournament_category_id"?: string
+                    "created_at"?: string,"id"?: string,"published_at"?: string | null,"random_seed"?: string,"rules_snapshot"?: NonNullable<Json>,"status"?: Database["public"]['Enums']["draw_status"],"tournament_category_id"?: string,"version"?: number
                   }
                   Relationships: [
                     {
@@ -135,14 +135,14 @@ isOneToOne: false
                   ]
                 },"matches": {
                   Row: {
-                    "bracket": Database["public"]['Enums']["bracket_kind"],"court_id": string | null,"draw_id": string,"id": string,"loser_to_match_id": string | null,"loser_to_slot": number | null,"outcome": Database["public"]['Enums']["match_outcome"] | null,"position": number,"registration_a_id": string | null,"registration_b_id": string | null,"round": number,"scheduled_at": string | null,"status": Database["public"]['Enums']["match_status"],"updated_at": string,"version": number,"winner_id": string | null,"winner_to_match_id": string | null,"winner_to_slot": number | null
+                    "bracket": Database["public"]['Enums']["bracket_kind"],"court_id": string | null,"draw_id": string,"id": string,"loser_continues": boolean,"loser_to_match_id": string | null,"loser_to_slot": number | null,"outcome": Database["public"]['Enums']["match_outcome"] | null,"position": number,"registration_a_id": string | null,"registration_b_id": string | null,"round": number,"scheduled_at": string | null,"status": Database["public"]['Enums']["match_status"],"updated_at": string,"version": number,"winner_id": string | null,"winner_to_match_id": string | null,"winner_to_slot": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "bracket": Database["public"]['Enums']["bracket_kind"],"court_id"?: string | null,"draw_id": string,"id"?: string,"loser_to_match_id"?: string | null,"loser_to_slot"?: number | null,"outcome"?: Database["public"]['Enums']["match_outcome"] | null,"position": number,"registration_a_id"?: string | null,"registration_b_id"?: string | null,"round": number,"scheduled_at"?: string | null,"status"?: Database["public"]['Enums']["match_status"],"updated_at"?: string,"version"?: number,"winner_id"?: string | null,"winner_to_match_id"?: string | null,"winner_to_slot"?: number | null
+                    "bracket": Database["public"]['Enums']["bracket_kind"],"court_id"?: string | null,"draw_id": string,"id"?: string,"loser_continues"?: boolean,"loser_to_match_id"?: string | null,"loser_to_slot"?: number | null,"outcome"?: Database["public"]['Enums']["match_outcome"] | null,"position": number,"registration_a_id"?: string | null,"registration_b_id"?: string | null,"round": number,"scheduled_at"?: string | null,"status"?: Database["public"]['Enums']["match_status"],"updated_at"?: string,"version"?: number,"winner_id"?: string | null,"winner_to_match_id"?: string | null,"winner_to_slot"?: number | null
                   }
                   Update: {
-                    "bracket"?: Database["public"]['Enums']["bracket_kind"],"court_id"?: string | null,"draw_id"?: string,"id"?: string,"loser_to_match_id"?: string | null,"loser_to_slot"?: number | null,"outcome"?: Database["public"]['Enums']["match_outcome"] | null,"position"?: number,"registration_a_id"?: string | null,"registration_b_id"?: string | null,"round"?: number,"scheduled_at"?: string | null,"status"?: Database["public"]['Enums']["match_status"],"updated_at"?: string,"version"?: number,"winner_id"?: string | null,"winner_to_match_id"?: string | null,"winner_to_slot"?: number | null
+                    "bracket"?: Database["public"]['Enums']["bracket_kind"],"court_id"?: string | null,"draw_id"?: string,"id"?: string,"loser_continues"?: boolean,"loser_to_match_id"?: string | null,"loser_to_slot"?: number | null,"outcome"?: Database["public"]['Enums']["match_outcome"] | null,"position"?: number,"registration_a_id"?: string | null,"registration_b_id"?: string | null,"round"?: number,"scheduled_at"?: string | null,"status"?: Database["public"]['Enums']["match_status"],"updated_at"?: string,"version"?: number,"winner_id"?: string | null,"winner_to_match_id"?: string | null,"winner_to_slot"?: number | null
                   }
                   Relationships: [
                     {
@@ -311,14 +311,14 @@ isOneToOne: false
                   ]
                 },"registrations": {
                   Row: {
-                    "close_reason": string | null,"closed_at": string | null,"confirmed_at": string | null,"created_at": string,"hold_expires_at": string | null,"id": string,"idempotency_key": string,"notes": string | null,"price_cents": number,"reference": string,"source": Database["public"]['Enums']["registration_source"],"status": Database["public"]['Enums']["registration_status"],"tournament_category_id": string,"updated_at": string
+                    "access_token": string,"close_reason": string | null,"closed_at": string | null,"confirmed_at": string | null,"created_at": string,"hold_expires_at": string | null,"id": string,"idempotency_key": string,"notes": string | null,"price_cents": number,"reference": string,"source": Database["public"]['Enums']["registration_source"],"status": Database["public"]['Enums']["registration_status"],"tournament_category_id": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "close_reason"?: string | null,"closed_at"?: string | null,"confirmed_at"?: string | null,"created_at"?: string,"hold_expires_at"?: string | null,"id"?: string,"idempotency_key"?: string,"notes"?: string | null,"price_cents": number,"reference"?: string,"source"?: Database["public"]['Enums']["registration_source"],"status"?: Database["public"]['Enums']["registration_status"],"tournament_category_id": string,"updated_at"?: string
+                    "access_token"?: string,"close_reason"?: string | null,"closed_at"?: string | null,"confirmed_at"?: string | null,"created_at"?: string,"hold_expires_at"?: string | null,"id"?: string,"idempotency_key"?: string,"notes"?: string | null,"price_cents": number,"reference"?: string,"source"?: Database["public"]['Enums']["registration_source"],"status"?: Database["public"]['Enums']["registration_status"],"tournament_category_id": string,"updated_at"?: string
                   }
                   Update: {
-                    "close_reason"?: string | null,"closed_at"?: string | null,"confirmed_at"?: string | null,"created_at"?: string,"hold_expires_at"?: string | null,"id"?: string,"idempotency_key"?: string,"notes"?: string | null,"price_cents"?: number,"reference"?: string,"source"?: Database["public"]['Enums']["registration_source"],"status"?: Database["public"]['Enums']["registration_status"],"tournament_category_id"?: string,"updated_at"?: string
+                    "access_token"?: string,"close_reason"?: string | null,"closed_at"?: string | null,"confirmed_at"?: string | null,"created_at"?: string,"hold_expires_at"?: string | null,"id"?: string,"idempotency_key"?: string,"notes"?: string | null,"price_cents"?: number,"reference"?: string,"source"?: Database["public"]['Enums']["registration_source"],"status"?: Database["public"]['Enums']["registration_status"],"tournament_category_id"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -451,14 +451,14 @@ isOneToOne: false
                   ]
                 },"tournaments": {
                   Row: {
-                    "club_id": string | null,"created_at": string,"description": string | null,"draws_public": boolean | null,"ends_on": string,"hold_minutes": number,"id": string,"name": string,"pairs_public": boolean | null,"poster_path": string | null,"registration_closes_at": string | null,"registration_opens_at": string | null,"regulations": string | null,"rules": NonNullable<Json>,"slug": string,"starts_on": string,"status": Database["public"]['Enums']["tournament_status"],"updated_at": string
+                    "club_id": string | null,"created_at": string,"description": string | null,"draws_public": boolean,"ends_on": string,"hold_minutes": number,"id": string,"name": string,"pairs_public": boolean | null,"poster_path": string | null,"registration_closes_at": string | null,"registration_opens_at": string | null,"regulations": string | null,"rules": NonNullable<Json>,"slug": string,"starts_on": string,"status": Database["public"]['Enums']["tournament_status"],"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "club_id"?: string | null,"created_at"?: string,"description"?: string | null,"draws_public"?: boolean | null,"ends_on": string,"hold_minutes"?: number,"id"?: string,"name": string,"pairs_public"?: boolean | null,"poster_path"?: string | null,"registration_closes_at"?: string | null,"registration_opens_at"?: string | null,"regulations"?: string | null,"rules"?: NonNullable<Json>,"slug": string,"starts_on": string,"status"?: Database["public"]['Enums']["tournament_status"],"updated_at"?: string
+                    "club_id"?: string | null,"created_at"?: string,"description"?: string | null,"draws_public"?: boolean,"ends_on": string,"hold_minutes"?: number,"id"?: string,"name": string,"pairs_public"?: boolean | null,"poster_path"?: string | null,"registration_closes_at"?: string | null,"registration_opens_at"?: string | null,"regulations"?: string | null,"rules"?: NonNullable<Json>,"slug": string,"starts_on": string,"status"?: Database["public"]['Enums']["tournament_status"],"updated_at"?: string
                   }
                   Update: {
-                    "club_id"?: string | null,"created_at"?: string,"description"?: string | null,"draws_public"?: boolean | null,"ends_on"?: string,"hold_minutes"?: number,"id"?: string,"name"?: string,"pairs_public"?: boolean | null,"poster_path"?: string | null,"registration_closes_at"?: string | null,"registration_opens_at"?: string | null,"regulations"?: string | null,"rules"?: NonNullable<Json>,"slug"?: string,"starts_on"?: string,"status"?: Database["public"]['Enums']["tournament_status"],"updated_at"?: string
+                    "club_id"?: string | null,"created_at"?: string,"description"?: string | null,"draws_public"?: boolean,"ends_on"?: string,"hold_minutes"?: number,"id"?: string,"name"?: string,"pairs_public"?: boolean | null,"poster_path"?: string | null,"registration_closes_at"?: string | null,"registration_opens_at"?: string | null,"regulations"?: string | null,"rules"?: NonNullable<Json>,"slug"?: string,"starts_on"?: string,"status"?: Database["public"]['Enums']["tournament_status"],"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -475,10 +475,46 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "tournament_availability":
+            "allow_request":
+{ Args: { "p_action": string,"p_client_key": string,"p_max_per_day": number,"p_max_per_hour": number }; Returns: boolean
+                           },
+"cancel_registration":
+{ Args: { "p_registration_id": string }; Returns: undefined
+                           },
+"create_pair_registration":
+{ Args: { "p_consents": Json,"p_expected_price_cents": number,"p_idempotency_key": string,"p_max_categories": number,"p_notes"?: string,"p_players": Json,"p_tournament_category_id": string }; Returns: string
+                           },
+"delete_draft_tournament":
+{ Args: { "p_tournament_id": string }; Returns: undefined
+                           },
+"discard_draft_draw":
+{ Args: { "p_actor_id": string,"p_draw_id": string }; Returns: undefined
+                           },
+"publish_draw":
+{ Args: { "p_actor_id": string,"p_draw_id": string }; Returns: undefined
+                           },
+"record_registration_payment":
+{ Args: { "p_registration_id": string }; Returns: undefined
+                           },
+"save_draft_draw":
+{ Args: { "p_action": string,"p_actor_id": string,"p_entries": Json,"p_matches": Json,"p_random_seed": string,"p_rules": Json,"p_tournament_category_id": string }; Returns: string
+                           },
+"save_match_result":
+{ Args: { "p_actor_id": string,"p_draw_id": string,"p_expected_version": number,"p_match_id": string,"p_matches": Json }; Returns: undefined
+                           },
+"save_tournament_categories":
+{ Args: { "p_categories": Json,"p_tournament_id": string }; Returns: undefined
+                           },
+"save_tournament_prizes":
+{ Args: { "p_prizes": Json,"p_tournament_id": string }; Returns: undefined
+                           },
+"tournament_availability":
 { Args: { "p_tournament_id": string }; Returns: {
               "available": number,"capacity": number,"confirmed": number,"held": number,"tournament_category_id": string
             }[]
+                           },
+"undo_registration_payment":
+{ Args: { "p_registration_id": string }; Returns: undefined
                            },
 "visible_pairs":
 { Args: { "p_tournament_id": string }; Returns: {

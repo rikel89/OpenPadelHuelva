@@ -13,7 +13,7 @@ Necesitas Node 22 o posterior y Docker.
 ```bash
 npm install
 npm run db:start            # Supabase local con migraciones y datos ficticios
-cp .env.example .env.local  # completa la clave publicable: npx supabase status
+cp .env.example .env.local  # completa las claves publicable y secreta: npx supabase status
 npm run dev
 ```
 
@@ -32,6 +32,7 @@ La web queda en http://127.0.0.1:3000. El acceso es por enlace: escribe uno de e
 | `npm run test:db` | Pruebas de integridad y permisos contra Supabase local |
 | `npm run lint` / `npm run typecheck` | Análisis estático y tipos |
 | `npm run db:reset` | Recrea la base local con los datos de demostración |
+| `npx supabase migration up` | Aplica las migraciones nuevas sin borrar los datos locales |
 | `npm run db:types` | Regenera los tipos tras una migración |
 
 ## Conectar un proyecto real de Supabase

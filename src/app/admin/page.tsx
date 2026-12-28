@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { Settings } from "lucide-react";
 import { EmptyState, OccupancyBar } from "@/components/states";
 import { TournamentPicker } from "@/components/tournament-picker";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader } from "@/components/ui/table";
 import { formatDate, formatDateRange, formatTime } from "@/lib/dates";
 import { formatCents } from "@/lib/money";
@@ -29,6 +32,11 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
       <EmptyState
         title="Todavía no hay torneos"
         description="Cuando exista el primer torneo, aquí verás sus inscripciones, cobros y partidos."
+        action={
+          <Button asChild>
+            <Link href="/admin/torneos/nuevo">Crear el primer torneo</Link>
+          </Button>
+        }
       />
     );
   }
@@ -38,12 +46,15 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
     getTournamentBySlug(selected.slug),
   ]);
   const status = TOURNAMENT_STATUS[selected.status];
-  const undecided = undecidedRules(resolveRules(detail?.rules ?? {}));
+  const rules = resolveRules(detail?.rules ?? {});
+  const undecided = undecidedRules(rules);
+  // Solo interesa mientras aún se pueden sumar parejas.
+  const minPairs = selected.status === "published" ? (rules.minPairs ?? 0) : 0;
 
   const stats = [
     { label: "Parejas confirmadas", value: dashboard.confirmedPairs },
     { label: "Jugadores", value: dashboard.confirmedPairs * 2 },
-    { label: "Pagos confirmados", value: dashboard.confirmedPayments },
+    { label: "Parejas que han pagado", value: dashboard.confirmedPayments },
     { label: "Recaudación", value: formatCents(dashboard.revenueCents) },
     { label: "Partidos jugados", value: `${dashboard.finishedMatches} de ${dashboard.matchCount}` },
   ];
@@ -53,6 +64,12 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <h1 className="headline text-5xl md:text-6xl">{selected.name}</h1>
         <Badge variant={status.variant}>{status.text}</Badge>
+        <Button asChild className="sm:ml-auto">
+          <Link href={`/admin/torneos/${selected.id}`}>
+            <Settings aria-hidden />
+            Gestionar torneo
+          </Link>
+        </Button>
       </div>
       <p className="mt-2 text-muted-foreground">
         {formatDateRange(selected.starts_on, selected.ends_on)}
@@ -89,7 +106,6 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
               <tr>
                 <TableHead>Categoría</TableHead>
                 <TableHead>Confirmadas</TableHead>
-                <TableHead className="hidden sm:table-cell">Pagando ahora</TableHead>
                 <TableHead className="w-2/5">Ocupación</TableHead>
               </tr>
             </TableHeader>
@@ -99,8 +115,13 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
                   <TableCell className="font-semibold">{row.name}</TableCell>
                   <TableCell className="tabular-nums">
                     {row.confirmed} / {row.capacity}
+                    {row.confirmed < minPairs && (
+                      <span className="block text-xs text-muted-foreground">
+                        {minPairs - row.confirmed === 1 ? "Falta" : "Faltan"} {minPairs - row.confirmed} para
+                        el mínimo
+                      </span>
+                    )}
                   </TableCell>
-                  <TableCell className="hidden tabular-nums sm:table-cell">{row.held}</TableCell>
                   <TableCell>
                     <OccupancyBar taken={row.confirmed} capacity={row.capacity} />
                   </TableCell>

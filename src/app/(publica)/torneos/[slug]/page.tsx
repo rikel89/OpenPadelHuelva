@@ -1,12 +1,15 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CourtSurface } from "@/components/brand/court-surface";
 import { CategoryPlaces } from "@/components/category-places";
+import { PrizeList } from "@/components/prize-list";
 import { EmptyState } from "@/components/states";
 import { TournamentMeta } from "@/components/tournament-meta";
+import { Button } from "@/components/ui/button";
 import { formatDateTime } from "@/lib/dates";
-import { BRACKET_LABEL } from "@/modules/labels";
-import { registrationWindow } from "@/modules/registrations/eligibility";
+import { tournamentWindow, type WindowState } from "@/modules/registrations/eligibility";
+import { groupPrizes } from "@/modules/tournaments/prizes";
 import { getAvailability, getTournamentBySlug } from "@/modules/tournaments/queries";
 
 type Tournament = NonNullable<Awaited<ReturnType<typeof getTournamentBySlug>>>;
@@ -16,15 +19,7 @@ export async function generateMetadata({ params }: PageProps<"/torneos/[slug]">)
   return { title: tournament?.name ?? "Torneo no encontrado" };
 }
 
-function windowText(tournament: Tournament) {
-  const state = registrationWindow(
-    {
-      tournamentStatus: tournament.status,
-      opensAt: tournament.registration_opens_at,
-      closesAt: tournament.registration_closes_at,
-    },
-    new Date(),
-  );
+function windowText(tournament: Tournament, state: WindowState) {
   switch (state) {
     case "open":
       return `Plazo de inscripción abierto hasta el ${formatDateTime(tournament.registration_closes_at!)}.`;
@@ -41,8 +36,16 @@ export default async function TournamentPage({ params }: PageProps<"/torneos/[sl
   const tournament = await getTournamentBySlug((await params).slug);
   if (!tournament) notFound();
   const availability = await getAvailability(tournament.id);
+  const state = tournamentWindow(tournament, new Date());
+  const registerPath = state === "open" ? `/torneos/${tournament.slug}/inscripcion` : undefined;
+  const hasPlaces = tournament.tournament_categories.some(
+    (category) => category.is_open && (availability.get(category.id)?.available ?? 0) > 0,
+  );
 
-  const prizes = [...tournament.tournament_prizes].sort((a, b) => a.sort_order - b.sort_order);
+  const hasDraws = tournament.tournament_categories.some(({ draws }) =>
+    draws.some(({ status }) => status === "published"),
+  );
+  const prizes = groupPrizes(tournament.tournament_prizes, tournament.tournament_categories);
   const sponsors = [...tournament.tournament_sponsors].sort((a, b) => a.sort_order - b.sort_order);
 
   return (
@@ -56,6 +59,18 @@ export default async function TournamentPage({ params }: PageProps<"/torneos/[sl
             endsOn={tournament.ends_on}
             club={tournament.clubs}
           />
+          <div className="mt-8 flex flex-col gap-3 empty:hidden sm:flex-row">
+            {registerPath && hasPlaces && (
+              <Button asChild size="lg">
+                <Link href={registerPath}>Inscribir pareja</Link>
+              </Button>
+            )}
+            {hasDraws && (
+              <Button asChild size="lg" variant={registerPath && hasPlaces ? "outline" : "default"}>
+                <Link href={`/torneos/${tournament.slug}/cuadros`}>Ver cuadros</Link>
+              </Button>
+            )}
+          </div>
         </div>
       </CourtSurface>
 
@@ -64,12 +79,13 @@ export default async function TournamentPage({ params }: PageProps<"/torneos/[sl
           <h2 id="categorias" className="title text-4xl">
             Categorías
           </h2>
-          <p className="mt-2 text-muted-foreground">{windowText(tournament)}</p>
+          <p className="mt-2 text-muted-foreground">{windowText(tournament, state)}</p>
           {tournament.tournament_categories.length > 0 ? (
             <CategoryPlaces
               className="mt-5"
               categories={tournament.tournament_categories}
               availability={availability}
+              registerPath={registerPath}
             />
           ) : (
             <EmptyState
@@ -94,19 +110,7 @@ export default async function TournamentPage({ params }: PageProps<"/torneos/[sl
               Premios
             </h2>
             {prizes.length > 0 ? (
-              <ul className="mt-3 grid gap-3">
-                {prizes.map((prize) => (
-                  <li key={prize.id} className="border-l-4 border-lime pl-3">
-                    <p className="font-semibold">{prize.title}</p>
-                    {prize.bracket && (
-                      <p className="text-sm text-muted-foreground">
-                        Cuadro {prize.bracket === "main" ? "" : "de "}
-                        {BRACKET_LABEL[prize.bracket].toLowerCase()}
-                      </p>
-                    )}
-                  </li>
-                ))}
-              </ul>
+              <PrizeList className="mt-3" groups={prizes} />
             ) : (
               <p className="mt-3 text-muted-foreground">La organización todavía no ha anunciado los premios.</p>
             )}

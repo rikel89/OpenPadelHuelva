@@ -1,12 +1,13 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
+import { compareMatches } from "@/modules/competition/bracket";
 import { getVisiblePairs } from "@/modules/tournaments/queries";
 
 export async function getMyPlayer(userId: string) {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("player_private")
-    .select("player_id, first_name, last_name")
+    .select("player_id, first_name, last_name, email, phone, birth_date")
     .eq("user_id", userId)
     .maybeSingle();
   if (error) throw new Error("No se ha podido cargar tu perfil", { cause: error });
@@ -18,8 +19,8 @@ export async function getMyRegistrations(playerId: string) {
   const { data, error } = await supabase
     .from("registration_players")
     .select(
-      `registrations!inner (id, reference, status, created_at,
-         tournament_categories!inner (categories (short_name),
+      `registrations!inner (id, reference, status, created_at, access_token,
+         tournament_categories!inner (categories (slug, short_name),
            tournaments (id, slug, name, starts_on, ends_on)))`,
     )
     .eq("player_id", playerId)
@@ -49,7 +50,7 @@ export async function getMyDraw(registrationId: string) {
   const { data, error } = await supabase
     .from("draw_entries")
     .select(
-      `draws!inner (status, matches (id, bracket, round, registration_a_id, registration_b_id,
+      `draws!inner (status, matches (id, bracket, round, position, registration_a_id, registration_b_id,
          status, scheduled_at, courts (name)))`,
     )
     .eq("registration_id", registrationId)
@@ -61,7 +62,7 @@ export async function getMyDraw(registrationId: string) {
   const { matches } = data.draws;
   const mine = matches
     .filter((m) => m.registration_a_id === registrationId || m.registration_b_id === registrationId)
-    .sort((a, b) => a.round - b.round);
+    .sort(compareMatches);
   const next = mine.find((m) => m.status !== "finished" && m.status !== "cancelled") ?? null;
   const current = next ?? mine.at(-1) ?? null;
 

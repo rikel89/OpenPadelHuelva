@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getPublicEnv } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
+import { allowRequest } from "@/modules/limits/allow-request";
 import { safeNext } from "./safe-next";
 
 export type AccessState =
@@ -20,6 +21,14 @@ export async function requestAccess(_: AccessState, formData: FormData): Promise
     return {
       status: "error",
       message: "Escribe un correo válido, por ejemplo nombre@correo.es.",
+      email: raw,
+    };
+  }
+
+  if (!(await allowRequest("access"))) {
+    return {
+      status: "error",
+      message: "Desde esta conexión se han pedido muchos enlaces. Espera un rato y vuelve a intentarlo.",
       email: raw,
     };
   }

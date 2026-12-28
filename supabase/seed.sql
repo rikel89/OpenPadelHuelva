@@ -44,16 +44,26 @@ insert into public.tournaments (
   ('70000000-0000-4000-8000-000000000001', 'torneo-de-enero', 'Torneo de Enero',
    'Dos días de competición por parejas en Huelva, con seis categorías.',
    'published', 'c0000000-0000-4000-8000-000000000001', '2027-01-23', '2027-01-24',
-   '2026-12-20 10:00 Europe/Madrid', '2027-01-20 22:00 Europe/Madrid', null, null),
+   '2026-12-20 10:00 Europe/Madrid', '2027-01-20 22:00 Europe/Madrid', null, true),
   ('70000000-0000-4000-8000-000000000002', 'torneo-de-primavera', 'Torneo de Primavera',
    'Segunda cita del circuito.',
    'published', 'c0000000-0000-4000-8000-000000000001', '2027-04-10', '2027-04-11',
-   '2027-03-01 10:00 Europe/Madrid', '2027-04-07 22:00 Europe/Madrid', null, null),
+   '2027-03-01 10:00 Europe/Madrid', '2027-04-07 22:00 Europe/Madrid', null, true),
   ('70000000-0000-4000-8000-000000000003', 'torneo-de-verano', 'Torneo de Verano', null,
-   'draft', null, '2027-07-03', '2027-07-04', null, null, null, null);
+   'draft', null, '2027-07-03', '2027-07-04', null, null, null, true);
+
+update public.tournaments
+   set regulations = 'Texto de ejemplo. La normativa real la redactará la organización.'
+ where id = '70000000-0000-4000-8000-000000000001';
 
 insert into public.tournament_categories (tournament_id, category_id, capacity, price_cents)
 select t.id, c.id, 8, 4000 from public.tournaments t cross join public.categories c;
+
+-- 4ª masculina tiene 12 parejas: su sorteo necesita pases sin rival.
+update public.tournament_categories tc set capacity = 16
+  from public.categories c
+ where c.id = tc.category_id and c.slug = 'cuarta-masculina'
+   and tc.tournament_id = '70000000-0000-4000-8000-000000000001';
 
 insert into public.tournament_prizes (tournament_id, bracket, title, sort_order) values
   ('70000000-0000-4000-8000-000000000001', 'main', 'Trofeo para la pareja campeona', 1),
@@ -80,7 +90,6 @@ declare
   v_first text;
   v_surname text;
   v_confirmed integer;
-  v_status public.registration_status;
 begin
   for v_tc in
     select tc.id, c.slug, c.gender, tc.price_cents
@@ -89,21 +98,18 @@ begin
      order by c.sort_order desc
   loop
     v_confirmed := case v_tc.slug
-      when 'quinta-masculina' then 8 when 'cuarta-masculina' then 6
+      when 'quinta-masculina' then 8 when 'cuarta-masculina' then 12
       when 'tercera-masculina' then 5 when 'segunda-masculina' then 3
       when 'cuarta-quinta-femenina' then 7 else 4 end;
-    for v_pair in 1 .. least(v_confirmed + 1, 8) loop
-      v_status := case when v_pair <= v_confirmed then 'confirmed' else 'pending_payment' end;
+    for v_pair in 1 .. v_confirmed loop
       v_registration := gen_random_uuid();
-      insert into public.registrations
-        (id, tournament_category_id, status, price_cents, hold_expires_at, confirmed_at)
-      values (v_registration, v_tc.id, v_status, v_tc.price_cents,
-        case when v_status = 'pending_payment' then now() + interval '1 day' end,
-        case when v_status = 'confirmed' then now() end);
-      insert into public.payments (registration_id, method, status, amount_cents, paid_at)
-      values (v_registration, case when v_pair = 2 then 'manual' else 'stripe' end::public.payment_method,
-        case when v_status = 'confirmed' then 'succeeded' else 'pending' end::public.payment_status,
-        v_tc.price_cents, case when v_status = 'confirmed' then now() end);
+      insert into public.registrations (id, tournament_category_id, status, price_cents, confirmed_at)
+      values (v_registration, v_tc.id, 'confirmed', v_tc.price_cents, now());
+      -- Se cobra el día del torneo: solo algunas parejas han pagado ya.
+      if v_pair <= 2 then
+        insert into public.payments (registration_id, method, status, amount_cents, paid_at)
+        values (v_registration, 'manual', 'succeeded', v_tc.price_cents, now());
+      end if;
       for v_slot in 1 .. 2 loop
         v_first := case when v_tc.gender = 'male'
           then v_male[v_n % 16 + 1] else v_female[v_n % 16 + 1] end;
@@ -125,22 +131,25 @@ begin
   end loop;
 end $$;
 
--- Cuadro absoluto de 5ª publicado. No se crea consolación: su acceso está sin decidir.
+-- Cuadro de 5ª publicado, con los cruces y horarios del modelo de la empresa.
 do $$
 declare
   v_tc uuid;
   v_draw uuid;
   v_final uuid := gen_random_uuid();
   v_semis uuid[] := array[gen_random_uuid(), gen_random_uuid()];
+  v_consolation_final uuid := gen_random_uuid();
+  v_consolation_semis uuid[] := array[gen_random_uuid(), gen_random_uuid()];
   v_entries uuid[];
   i integer;
 begin
   select tc.id into v_tc
     from public.tournament_categories tc join public.categories c on c.id = tc.category_id
    where tc.tournament_id = '70000000-0000-4000-8000-000000000001' and c.slug = 'quinta-masculina';
+  update public.tournament_categories set is_open = false where id = v_tc;
 
   insert into public.draws (tournament_category_id, status, random_seed, rules_snapshot, published_at)
-  values (v_tc, 'published', 'demo', '{}', now()) returning id into v_draw;
+  values (v_tc, 'published', 'demo', '{"consolationEnabled": true}', now()) returning id into v_draw;
 
   insert into public.draw_entries (draw_id, registration_id, position)
   select v_draw, r.id, row_number() over (order by min(pp.phone))
@@ -152,19 +161,22 @@ begin
   select array_agg(registration_id order by position) into v_entries
     from public.draw_entries where draw_id = v_draw;
 
-  insert into public.matches (id, draw_id, bracket, round, position, status, scheduled_at)
-  values (v_final, v_draw, 'main', 3, 1, 'scheduled', '2027-01-23 18:00 Europe/Madrid');
   insert into public.matches
     (id, draw_id, bracket, round, position, status, scheduled_at, winner_to_match_id, winner_to_slot)
   values
+    (v_final, v_draw, 'main', 3, 1, 'scheduled', '2027-01-23 18:00 Europe/Madrid', null, null),
     (v_semis[1], v_draw, 'main', 2, 1, 'scheduled', '2027-01-23 15:00 Europe/Madrid', v_final, 1),
-    (v_semis[2], v_draw, 'main', 2, 2, 'scheduled', '2027-01-23 16:00 Europe/Madrid', v_final, 2);
+    (v_semis[2], v_draw, 'main', 2, 2, 'scheduled', '2027-01-23 16:00 Europe/Madrid', v_final, 2),
+    (v_consolation_final, v_draw, 'consolation', 2, 1, 'scheduled', '2027-01-23 17:00 Europe/Madrid', null, null),
+    (v_consolation_semis[1], v_draw, 'consolation', 1, 1, 'scheduled', '2027-01-23 14:00 Europe/Madrid', v_consolation_final, 1),
+    (v_consolation_semis[2], v_draw, 'consolation', 1, 2, 'scheduled', '2027-01-23 15:00 Europe/Madrid', v_consolation_final, 2);
   for i in 1 .. 4 loop
-    insert into public.matches (draw_id, bracket, round, position, registration_a_id,
-      registration_b_id, status, scheduled_at, court_id, winner_to_match_id, winner_to_slot)
+    insert into public.matches (draw_id, bracket, round, position, registration_a_id, registration_b_id,
+      status, scheduled_at, court_id, winner_to_match_id, winner_to_slot, loser_to_match_id, loser_to_slot)
     values (v_draw, 'main', 1, i, v_entries[2 * i - 1], v_entries[2 * i], 'scheduled',
       '2027-01-23 12:00 Europe/Madrid',
       (select id from public.courts where name = 'Pista ' || i),
-      v_semis[(i + 1) / 2], case when i % 2 = 1 then 1 else 2 end);
+      v_semis[(i + 1) / 2], case when i % 2 = 1 then 1 else 2 end,
+      v_consolation_semis[(i + 1) / 2], case when i % 2 = 1 then 1 else 2 end);
   end loop;
 end $$;

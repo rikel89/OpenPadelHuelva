@@ -25,7 +25,7 @@ export async function getDashboard(tournamentId: string) {
     supabase
       .from("matches")
       .select(
-        `id, status, scheduled_at, registration_a_id, registration_b_id, courts (name),
+        `id, status, outcome, scheduled_at, registration_a_id, registration_b_id, courts (name),
          draws!inner (status, tournament_categories!inner (tournament_id, categories (short_name)))`,
       )
       .eq("draws.status", "published")
@@ -35,7 +35,10 @@ export async function getDashboard(tournamentId: string) {
   ]);
 
   const paid = unwrap(payments, "los pagos");
-  const allMatches = unwrap(matches, "los partidos");
+  // Los pases sin rival y los cruces a los que no llega nadie no son partidos que jugar.
+  const allMatches = unwrap(matches, "los partidos").filter(
+    (match) => match.outcome !== "bye" && match.status !== "cancelled",
+  );
   const rows = unwrap(categories, "las categorías")
     .sort((a, b) => a.categories.sort_order - b.categories.sort_order)
     .map((row) => {
@@ -45,7 +48,6 @@ export async function getDashboard(tournamentId: string) {
         name: row.categories.short_name,
         capacity: places?.capacity ?? 0,
         confirmed: places?.confirmed ?? 0,
-        held: places?.held ?? 0,
       };
     });
   const confirmedPairs = rows.reduce((sum, row) => sum + row.confirmed, 0);
@@ -77,9 +79,10 @@ export async function listRegistrations(tournamentId: string) {
     supabase
       .from("registrations")
       .select(
-        `id, reference, status, price_cents, created_at,
+        `id, reference, status, price_cents, created_at, notes,
+         registration_submissions (needs_review),
          tournament_categories!inner (tournament_id, categories (short_name)),
-         payments (method, status)`,
+         payments (status)`,
       )
       .eq("tournament_categories.tournament_id", tournamentId)
       .order("created_at", { ascending: false })
@@ -88,6 +91,7 @@ export async function listRegistrations(tournamentId: string) {
   ]);
   return unwrap(result, "las inscripciones").map((row) => ({
     ...row,
+    isPaid: row.payments.some((payment) => payment.status === "succeeded"),
     pair: pairs.get(row.id) ?? "Pareja sin nombre visible",
   }));
 }
@@ -113,4 +117,73 @@ export async function listPlayers({ search, page }: { search: string; page: numb
   const { data, error, count } = await query;
   if (error) throw new Error("No se han podido cargar los jugadores", { cause: error });
   return { players: data, total: count ?? 0 };
+}
+
+export async function listCatalog() {
+  const supabase = await createClient();
+  return unwrap(
+    await supabase
+      .from("categories")
+      .select("id, name, short_name, gender, sort_order, is_active")
+      .order("sort_order")
+      .order("name"),
+    "las categorías",
+  );
+}
+
+/** Sedes de los torneos. En el panel se llaman así; la tabla es `clubs`. */
+export async function listClubs() {
+  const supabase = await createClient();
+  return unwrap(await supabase.from("clubs").select("id, name, city").order("name"), "las sedes");
+}
+
+/** Torneo con todo lo que edita el panel, o null si no existe. */
+export async function getManagedTournament(id: string) {
+  const supabase = await createClient();
+  const [tournament, availability, catalog] = await Promise.all([
+    supabase
+      .from("tournaments")
+      .select(
+        `id, slug, name, status, description, regulations, club_id, starts_on, ends_on,
+         registration_opens_at, registration_closes_at,
+         tournament_categories (id, category_id, capacity, price_cents, is_open, registrations (count)),
+         tournament_prizes (id, title, bracket, tournament_category_id, sort_order)`,
+      )
+      .eq("id", id)
+      .maybeSingle(),
+    getAvailability(id),
+    listCatalog(),
+  ]);
+  if (tournament.error) {
+    throw new Error("No se ha podido cargar el torneo", { cause: tournament.error });
+  }
+  if (!tournament.data) return null;
+
+  const { tournament_categories: offered, tournament_prizes: prizes, ...fields } = tournament.data;
+  const offeredByCategory = new Map(offered.map((row) => [row.category_id, row]));
+  const categories = catalog
+    // Una categoría retirada del catálogo sigue en los torneos que ya la ofrecen.
+    .filter((category) => category.is_active || offeredByCategory.has(category.id))
+    .map((category) => {
+      const row = offeredByCategory.get(category.id);
+      const places = row && availability.get(row.id);
+      return {
+        id: category.id,
+        tournamentCategoryId: row?.id ?? null,
+        name: category.name,
+        included: row !== undefined,
+        capacity: row?.capacity ?? null,
+        priceCents: row?.price_cents ?? null,
+        isOpen: row?.is_open ?? true,
+        taken: places ? places.confirmed + places.held : 0,
+        // Incluye las canceladas: también forman parte del histórico.
+        hasRegistrations: (row?.registrations[0]?.count ?? 0) > 0,
+      };
+    });
+  return {
+    ...fields,
+    categories,
+    prizes: prizes.sort((a, b) => a.sort_order - b.sort_order),
+    hasRegistrations: categories.some((category) => category.hasRegistrations),
+  };
 }

@@ -14,25 +14,29 @@
 
 ## Fase 2. Torneos, inscripciones y pagos
 
-- [ ] Crear, editar, duplicar, publicar, cerrar y archivar torneos
-- [ ] Categorías, precios, plazas, premios, patrocinadores, carteles y normativa
-- [ ] Formulario de inscripción de la pareja
-- [ ] Función transaccional de alta: cancela antes las reservas caducadas, reutiliza perfiles y no revela si existen
-- [ ] Stripe Checkout con tarjeta y Bizum
-- [ ] Webhook verificado e idempotente, incluido el pago fuera de plazo
-- [ ] Cobros manuales, devoluciones y registro de cambios
+- [x] Crear, editar, publicar, finalizar, cancelar y archivar torneos
+- [x] Categorías configurables, precios, plazas, plazo de inscripción y normativa por torneo
+- [x] Registro de cambios de torneos y categorías
+- [ ] Duplicar torneos
+- [x] Premios por categoría y cuadro
+- [ ] Patrocinadores y carteles
+- [x] Formulario de inscripción de la pareja
+- [x] Función transaccional de alta: confirma al momento, reutiliza perfiles y no revela si existen
+- [x] Página de la inscripción, con el estado del pago
+- [x] Cobro el día del torneo, anotado en el panel, y cancelación de inscripciones, con registro de cambios
+- Aparcado: pago en línea con Stripe, en la rama `claude/project-thread-mzwm0i`
 - [ ] Ficha de jugador, corrección de datos y revisión de discrepancias
 - [ ] Área del jugador: parejas inscritas, cartel, premios y normativa
-- [ ] Límite de peticiones en acceso e inscripción
+- [x] Límite de envíos por conexión en acceso e inscripción.
 
 ## Fase 3. Competición
 
-- [ ] Motor: sorteo reproducible, BYE, cabezas de serie, absoluto y consolación
-- [ ] Borrador, ajuste manual y publicación
-- [ ] Cuadro con cuartos en el centro, absoluto a la derecha y consolación a la izquierda
+- [x] Motor: sorteo reproducible, BYE, absoluto y consolación
+- [x] Borrador, ajuste manual y publicación
+- [x] Cuadro con cuartos en el centro, absoluto a la derecha y consolación a la izquierda
 - [ ] Pistas y horarios con detección de conflictos de pista y de jugador
-- [ ] Resultados por sets, abandono e incomparecencia
-- [ ] Avance automático y corrección controlada de los partidos afectados
+- [x] Resultados por sets, abandono e incomparecencia
+- [x] Avance automático y corrección controlada de los partidos afectados
 - [ ] Actualización en directo con Supabase Realtime
 
 ## Fase 4. Cierre de la primera versión

@@ -1,11 +1,15 @@
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, afterEach, describe, expect, it } from "vitest";
+import { applyResult, resolveBracket, type MatchResult } from "@/modules/competition/bracket";
+import { buildMatches, drawEntries } from "@/modules/competition/draw";
+import { changedRows, fromRows, toRow } from "@/modules/competition/rows";
 
 const connectionString =
   process.env.TEST_DATABASE_URL ?? "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
 const ENERO = "70000000-0000-4000-8000-000000000001";
 const PRIMAVERA = "70000000-0000-4000-8000-000000000002";
+const VERANO = "70000000-0000-4000-8000-000000000003";
 const ADMIN = "a0000000-0000-4000-8000-000000000001";
 const JUGADOR = "a0000000-0000-4000-8000-000000000002";
 
@@ -59,6 +63,16 @@ async function register(
   }
   return id;
 }
+/** Partidos y parejas de los cuadros publicados, vistos sin restricciones de permisos. */
+const publishedMatches = () =>
+  count("select 1 from public.matches m join public.draws d on d.id = m.draw_id where d.status = 'published'");
+const publishedPairs = (tournament: string) =>
+  count(
+    `select distinct de.registration_id from public.draw_entries de join public.draws d on d.id = de.draw_id
+       join public.tournament_categories tc on tc.id = d.tournament_category_id
+      where d.status = 'published' and tc.tournament_id = $1`,
+    [tournament],
+  );
 const checkDeferred = () => db.query("set constraints all immediate");
 
 async function actAs(userId: string | null) {
@@ -227,6 +241,624 @@ describe("sorteo y pagos", () => {
   });
 });
 
+describe("sorteos y resultados", () => {
+  /** Categoría con 12 parejas propias: no depende de los datos de demostración que haya. */
+  const twelvePairs = async () => {
+    const tc = await category(PRIMAVERA, "cuarta-masculina");
+    await db.query("update public.tournament_categories set capacity = 16 where id = $1", [tc]);
+    for (let i = 0; i < 12; i++) await register(tc, [await player(), await player()]);
+    return tc;
+  };
+  const confirmed = async (tc: string) =>
+    (
+      await db.query("select id from public.registrations where tournament_category_id = $1 and status = 'confirmed'", [tc])
+    ).rows.map(({ id }) => id as string);
+  const saveDraft = async (tc: string, ids?: string[]) => {
+    const entries = drawEntries(ids ?? (await confirmed(tc)), "semilla");
+    const nodes = buildMatches(entries, { consolation: true, byeLosers: true }, randomUUID);
+    return one("select public.save_draft_draw($1, $2, 'semilla', '{}', $3, $4, 'draw')", [
+      tc,
+      ADMIN,
+      JSON.stringify(entries.map((e) => ({ registration_id: e.registrationId, position: e.position }))),
+      JSON.stringify(resolveBracket(nodes, new Map()).map(toRow)),
+    ]);
+  };
+  const publish = (drawId: string) => db.query("select public.publish_draw($1, $2)", [drawId, ADMIN]);
+  const load = async (drawId: string) => {
+    const { rows } = await db.query(
+      `select m.*, coalesce((select jsonb_agg(s) from public.match_sets s where s.match_id = m.id), '[]') as match_sets
+         from public.matches m where m.draw_id = $1`,
+      [drawId],
+    );
+    const { nodes, results } = fromRows(rows);
+    return { rows, nodes, results, states: resolveBracket(nodes, results) };
+  };
+  const version = (drawId: string) => one<number>("select version from public.draws where id = $1", [drawId]);
+  /** Gana la pareja A del primer partido que se pueda jugar, o la indicada. */
+  const record = async (drawId: string, matchId?: string, winner: "a" | "b" = "a", expected?: number) => {
+    const { nodes, results, states } = await load(drawId);
+    const match = states.find((s) => (matchId ? s.node.id === matchId : s.status === "ready"))!;
+    if (match.a.kind !== "pair" || match.b.kind !== "pair") throw new Error("Partido sin parejas");
+    const result: MatchResult = {
+      pairA: match.a.id,
+      pairB: match.b.id,
+      winnerId: match[winner].kind === "pair" ? (match[winner] as { id: string }).id : "",
+      outcome: "played",
+      sets: winner === "a" ? [{ a: 6, b: 4 }, { a: 7, b: 6 }] : [{ a: 4, b: 6 }, { a: 6, b: 7 }],
+      loserContinues: true,
+    };
+    const next = applyResult(nodes, results, match.node.id, result);
+    await db.query("select public.save_match_result($1, $2, $3, $4, $5)", [
+      drawId,
+      expected ?? (await version(drawId)),
+      ADMIN,
+      match.node.id,
+      JSON.stringify(changedRows(states, next.states)),
+    ]);
+    return match.node.id;
+  };
+  const rejected = async (run: () => Promise<unknown>, message: string) => {
+    await db.query("savepoint s");
+    await expect(run()).rejects.toThrow(message);
+    await db.query("rollback to s");
+  };
+
+  it("un torneo de 12 parejas se juega entero y lo guardado coincide siempre con el motor", async () => {
+    const drawId = await saveDraft(await twelvePairs());
+    await publish(drawId);
+    for (let played = 0; ; played++) {
+      const { rows, states } = await load(drawId);
+      for (const state of states) {
+        const row = rows.find(({ id }) => id === state.node.id);
+        const { state: status, sets, ...expected } = toRow(state);
+        expect(row).toMatchObject(expected);
+        expect(row.match_sets).toHaveLength(sets.length);
+        expect(row.status).toBe({ finished: "finished", void: "cancelled", pending: "pending" }[status]);
+      }
+      if (!states.some(({ status }) => status === "ready")) {
+        expect(played).toBeGreaterThan(11);
+        expect(states.every(({ status }) => status !== "pending")).toBe(true);
+        break;
+      }
+      await record(drawId, undefined, played % 2 === 0 ? "a" : "b");
+    }
+    await checkDeferred();
+  });
+
+  it("corregir un resultado limpia los partidos afectados y lo anterior queda en el registro", async () => {
+    const drawId = await saveDraft(await twelvePairs());
+    await publish(drawId);
+    const { states } = await load(drawId);
+    const first = states.find(({ status }) => status === "ready")!.node.id;
+    const second = states.find(({ node }) => node.id === first)!.node.winnerTo!.matchId;
+    await record(drawId, first);
+    await record(drawId, second);
+    expect(await one("select status from public.matches where id = $1", [second])).toBe("finished");
+    await record(drawId, first, "b");
+    const { rows } = await db.query("select status, winner_id, outcome from public.matches where id = $1", [second]);
+    expect(rows).toEqual([{ status: "pending", winner_id: null, outcome: null }]);
+    expect(await count("select 1 from public.match_sets where match_id = $1", [second])).toBe(0);
+    const log = await one<{ old: { match_id: string }[] }>(
+      "select changes from public.audit_log where action = 'result' and entity_id = $1 order by id desc limit 1",
+      [first],
+    );
+    expect(log.old.map(({ match_id }) => match_id).sort()).toEqual([first, second].sort());
+  });
+
+  it("quien anota sobre un cuadro que ya ha cambiado no pisa el resultado del otro", async () => {
+    const drawId = await saveDraft(await twelvePairs());
+    await rejected(() => record(drawId), "draw_changed"); // Un borrador no admite resultados.
+    await publish(drawId);
+    const before = await version(drawId);
+    await record(drawId);
+    await rejected(() => record(drawId, undefined, "a", before), "draw_changed");
+  });
+
+  it("no guarda ni publica un sorteo que no tenga justo a las parejas confirmadas", async () => {
+    const tc = await twelvePairs();
+    const all = await confirmed(tc);
+    await rejected(() => saveDraft(tc, all.slice(1)), "entries_changed");
+    const drawId = await saveDraft(tc);
+    await register(tc, [await player(), await player()]);
+    await rejected(() => publish(drawId), "entries_changed");
+  });
+
+  it("publicar cierra la categoría y sustituye al cuadro anterior mientras no se haya jugado", async () => {
+    const tc = await twelvePairs();
+    const first = await saveDraft(tc);
+    const again = await saveDraft(tc);
+    expect(await count("select 1 from public.draws where id = $1", [first])).toBe(0);
+    await publish(again);
+    expect(await one("select is_open from public.tournament_categories where id = $1", [tc])).toBe(false);
+    const replacement = await saveDraft(tc);
+    await publish(replacement);
+    expect(await one("select status from public.draws where id = $1", [again])).toBe("superseded");
+    await record(replacement);
+    await rejected(() => saveDraft(tc), "draw_has_results");
+  });
+
+  it("un borrador no se ve en la web, y se puede descartar", async () => {
+    const drawId = await saveDraft(await twelvePairs());
+    for (const [user, visible] of [[null, 0], [JUGADOR, 0], [ADMIN, 1]] as const) {
+      await db.query("savepoint rol");
+      await actAs(user);
+      expect(await count("select 1 from public.draws where id = $1", [drawId])).toBe(visible);
+      await db.query("rollback to rol");
+    }
+    await db.query("select public.discard_draft_draw($1, $2)", [drawId, ADMIN]);
+    expect(await count("select 1 from public.matches where draw_id = $1", [drawId])).toBe(0);
+    await rejected(() => publish(drawId), "not_a_draft");
+  });
+
+  it("solo el servidor puede sortear, publicar y anotar", async () => {
+    for (const user of [null, JUGADOR, ADMIN]) {
+      for (const call of [
+        "save_draft_draw(gen_random_uuid(), null, '', '{}', '[]', '[]', 'draw')",
+        "publish_draw(gen_random_uuid(), null)",
+        "discard_draft_draw(gen_random_uuid(), null)",
+        "save_match_result(gen_random_uuid(), 1, null, gen_random_uuid(), '[]')",
+      ]) {
+        await db.query("savepoint rol");
+        await actAs(user);
+        await expect(db.query(`select public.${call}`)).rejects.toThrow("permission denied");
+        await db.query("rollback to rol");
+      }
+    }
+  });
+});
+
+describe("gestión de torneos", () => {
+  const save = (tournament: string, rows: Record<string, unknown>[]) =>
+    db.query("select public.save_tournament_categories($1, $2)", [tournament, JSON.stringify(rows)]);
+  const catalog = (slug: string) => one("select id from public.categories where slug = $1", [slug]);
+  const row = async (slug: string, changes = {}) => ({
+    category_id: await catalog(slug),
+    included: true,
+    capacity: 8,
+    price_cents: 4000,
+    is_open: true,
+    ...changes,
+  });
+
+  it("guarda, añade y quita categorías a la vez, sin tocar las que no se envían", async () => {
+    await db.query("delete from public.tournament_categories where id = $1", [
+      await category(PRIMAVERA, "segunda-masculina"),
+    ]);
+    const added = await row("segunda-masculina", { capacity: 12, price_cents: 3550 });
+    const removed = await row("tercera-masculina", { included: false });
+    const edited = await row("cuarta-masculina", { capacity: 16, is_open: false });
+    await actAs(ADMIN);
+    await save(PRIMAVERA, [added, removed, edited]);
+    const { rows } = await db.query(
+      `select c.slug, tc.capacity, tc.price_cents, tc.is_open
+         from public.tournament_categories tc join public.categories c on c.id = tc.category_id
+        where tc.tournament_id = $1 order by c.sort_order`,
+      [PRIMAVERA],
+    );
+    expect(rows).toHaveLength(5);
+    expect(rows.slice(0, 2)).toEqual([
+      { slug: "segunda-masculina", capacity: 12, price_cents: 3550, is_open: true },
+      { slug: "cuarta-masculina", capacity: 16, price_cents: 4000, is_open: false },
+    ]);
+  });
+
+  it("no baja las plazas por debajo de las ocupadas; las reservas caducadas no cuentan", async () => {
+    const tc = await category(PRIMAVERA);
+    for (const options of [{}, {}, { status: "pending_payment" }, { status: "pending_payment", hold: "-1 minute" }]) {
+      await register(tc, [await player(), await player()], options);
+    }
+    const quinta = await row("quinta-masculina");
+    await actAs(ADMIN);
+    await save(PRIMAVERA, [{ ...quinta, capacity: 3 }]);
+    await expect(save(PRIMAVERA, [{ ...quinta, capacity: 2 }])).rejects.toMatchObject({
+      message: "capacity_below_taken",
+      detail: quinta.category_id,
+    });
+  });
+
+  it("si una categoría falla, no se guarda ninguna", async () => {
+    const quinta = await row("quinta-masculina", { included: false });
+    const cuarta = await row("cuarta-masculina", { capacity: 16, price_cents: 9900 });
+    await actAs(ADMIN);
+    await db.query("savepoint s");
+    await expect(save(ENERO, [cuarta, quinta])).rejects.toMatchObject({
+      message: "category_has_registrations",
+      detail: quinta.category_id,
+    });
+    await db.query("rollback to s");
+    expect(
+      await count("select 1 from public.tournament_categories where tournament_id = $1 and price_cents = 9900", [ENERO]),
+    ).toBe(0);
+  });
+
+  it("cambiar el precio no altera las inscripciones ya hechas", async () => {
+    const tc = await category(ENERO);
+    await db.query("update public.tournament_categories set price_cents = 9900 where id = $1", [tc]);
+    expect(
+      await count("select 1 from public.registrations where tournament_category_id = $1 and price_cents <> 4000", [tc]),
+    ).toBe(0);
+  });
+
+  it("un torneo con inscripciones no puede volver a borrador; sin ellas, sí", async () => {
+    const toDraft = "update public.tournaments set status = 'draft' where id = $1";
+    await actAs(ADMIN);
+    expect((await db.query(toDraft, [PRIMAVERA])).rowCount).toBe(1);
+    await expect(db.query(toDraft, [ENERO])).rejects.toThrow("tournament_has_registrations");
+  });
+
+  it("solo se eliminan borradores", async () => {
+    await actAs(ADMIN);
+    await db.query("select public.delete_draft_tournament($1)", [VERANO]);
+    expect(await count("select 1 from public.tournaments where id = $1", [VERANO])).toBe(0);
+    await expect(db.query("select public.delete_draft_tournament($1)", [PRIMAVERA])).rejects.toThrow("not_a_draft");
+  });
+
+  it("registra quién cambió qué, y no anota lo que queda igual", async () => {
+    // La base local puede tener cambios anteriores de este torneo.
+    const previous = await one("select coalesce(max(id), 0) from public.audit_log");
+    await actAs(ADMIN);
+    const update = "update public.tournaments set name = 'Nuevo nombre' where id = $1";
+    await db.query(update, [PRIMAVERA]);
+    await db.query(update, [PRIMAVERA]);
+    const { rows } = await db.query(
+      "select actor_id, action, changes from public.audit_log where entity = 'tournaments' and entity_id = $1 and action = 'update' and id > $2",
+      [PRIMAVERA, previous],
+    );
+    expect(rows).toEqual([
+      { actor_id: ADMIN, action: "update", changes: { name: { old: "Torneo de Primavera", new: "Nuevo nombre" } } },
+    ]);
+  });
+
+  it("sustituye los premios del torneo, en orden, y rechaza categorías de otro torneo", async () => {
+    const savePrizes = (prizes: Record<string, unknown>[]) =>
+      db.query("select public.save_tournament_prizes($1, $2)", [ENERO, JSON.stringify(prizes)]);
+    const quinta = await category(ENERO);
+    const foreign = await category(PRIMAVERA);
+    await actAs(ADMIN);
+    await savePrizes([
+      { title: "Paletero", tournament_category_id: quinta, bracket: "consolation" },
+      { title: "Camiseta", tournament_category_id: null, bracket: null },
+    ]);
+    const { rows } = await db.query(
+      `select title, tournament_category_id, bracket from public.tournament_prizes
+        where tournament_id = $1 order by sort_order`,
+      [ENERO],
+    );
+    expect(rows).toEqual([
+      { title: "Paletero", tournament_category_id: quinta, bracket: "consolation" },
+      { title: "Camiseta", tournament_category_id: null, bracket: null },
+    ]);
+    await expect(savePrizes([{ title: "x", tournament_category_id: foreign }])).rejects.toThrow("foreign key");
+  });
+
+  it("un jugador o una visita no pueden usar las operaciones del panel", async () => {
+    const quinta = await row("quinta-masculina", { capacity: 100 });
+    for (const [user, message] of [[JUGADOR, "not_admin"], [null, "permission denied"]] as const) {
+      await db.query("savepoint s");
+      await actAs(user);
+      await expect(save(PRIMAVERA, [quinta])).rejects.toThrow(message);
+      await db.query("rollback to s");
+      await actAs(user);
+      await expect(db.query("select public.delete_draft_tournament($1)", [VERANO])).rejects.toThrow(message);
+      await db.query("rollback to s");
+      await actAs(user);
+      await expect(
+        db.query("select public.save_tournament_prizes($1, '[]')", [ENERO]),
+      ).rejects.toThrow(message);
+      await db.query("rollback to s");
+    }
+  });
+});
+
+describe("inscripción de parejas", () => {
+  type Person = Record<"first_name" | "last_name" | "email" | "phone" | "birth_date" | "display_name", string>;
+  const person = (changes: Partial<Person> = {}): Person => ({
+    first_name: "Ana",
+    last_name: "Prueba",
+    email: `${randomUUID()}@example.com`,
+    phone: "+34600000000",
+    birth_date: "1990-01-01",
+    display_name: "Ana P.",
+    ...changes,
+  });
+  const consents = [
+    { kind: "privacy", document_version: "v1" },
+    { kind: "regulations", document_version: "v1" },
+  ];
+  type Options = { key?: string; price?: number; notes?: string; max?: number };
+  const submit = (
+    tc: string,
+    players: Person[],
+    { key = randomUUID(), price = 4000, notes = "", max = 2 }: Options = {},
+    client: pg.Client = db,
+  ) =>
+    client
+      .query("select public.create_pair_registration($1, $2, $3, $4, $5, $6, $7) as token", [
+        tc,
+        key,
+        price,
+        JSON.stringify(players),
+        JSON.stringify(consents),
+        max,
+        notes,
+      ])
+      .then(({ rows }) => rows[0].token as string);
+  const rejected = async (promise: () => Promise<unknown>, message: string) => {
+    await db.query("savepoint s");
+    await expect(promise()).rejects.toThrow(message);
+    await db.query("rollback to s");
+  };
+  const byToken = async (token: string) =>
+    (await db.query("select * from public.registrations where access_token = $1", [token])).rows[0];
+  const cancel = (token: string) =>
+    db.query("update public.registrations set status = 'cancelled' where access_token = $1", [token]);
+
+  // Primavera abre en marzo: para inscribir hay que adelantar el plazo.
+  beforeEach(() =>
+    db.query(
+      "update public.tournaments set registration_opens_at = now() - interval '1 day', registration_closes_at = now() + interval '1 day' where id = $1",
+      [PRIMAVERA],
+    ),
+  );
+
+  it("confirma la plaza al momento y guarda pareja, datos y consentimientos", async () => {
+    const tc = await category(PRIMAVERA);
+    const token = await submit(tc, [person(), person()], { notes: " Mejor por la tarde " });
+    await checkDeferred();
+    const row = await byToken(token);
+    expect(row).toMatchObject({
+      status: "confirmed",
+      source: "online",
+      price_cents: 4000,
+      hold_expires_at: null,
+      notes: "Mejor por la tarde",
+    });
+    expect(await count("select 1 from public.payments where registration_id = $1", [row.id])).toBe(0);
+    const { rows } = await db.query(
+      `select rp.slot, c.kind, c.accepted_in_person
+         from public.registration_consents c
+         join public.registration_players rp using (registration_id, player_id)
+        where registration_id = $1 order by rp.slot, c.kind`,
+      [row.id],
+    );
+    expect(rows).toEqual([
+      { slot: 1, kind: "regulations", accepted_in_person: true },
+      { slot: 1, kind: "privacy", accepted_in_person: true },
+      { slot: 2, kind: "regulations", accepted_in_person: false },
+      { slot: 2, kind: "privacy", accepted_in_person: false },
+    ]);
+  });
+
+  it("repetir la misma petición devuelve la misma inscripción; con otros datos, se rechaza", async () => {
+    const tc = await category(PRIMAVERA);
+    const pair = [person(), person()];
+    const key = randomUUID();
+    const token = await submit(tc, pair, { key });
+    expect(await submit(tc, pair, { key })).toBe(token);
+    await rejected(() => submit(tc, [person(), person()], { key }), "idempotency_key_reused");
+    await cancel(token);
+    await rejected(() => submit(tc, pair, { key }), "idempotency_key_reused");
+  });
+
+  it("reutiliza el perfil existente sin tocarlo y marca las diferencias para revisar", async () => {
+    const known = person({ first_name: "José", last_name: "Vega Ruiz", display_name: "José V." });
+    await submit(await category(PRIMAVERA), [known, person()]);
+    await submit(await category(ENERO, "segunda-masculina"), [
+      { ...known, first_name: "jose", last_name: "vega  ruiz" },
+      person(),
+    ]);
+    const other = await submit(await category(ENERO, "tercera-masculina"), [
+      person(),
+      person(),
+    ]);
+    expect(await count("select 1 from public.player_private where email = $1", [known.email])).toBe(1);
+    expect(await count("select 1 from public.registration_submissions where needs_review")).toBe(0);
+    await db.query("update public.registrations set status = 'cancelled' where access_token <> $1", [other]);
+    await submit(await category(ENERO, "tercera-masculina"), [
+      { ...known, last_name: "Otro", phone: "+34611111111" },
+      person(),
+    ]);
+    expect(await count("select 1 from public.registration_submissions where needs_review")).toBe(1);
+    expect(await one("select phone from public.player_private where email = $1", [known.email])).toBe(known.phone);
+  });
+
+  it("inscribir un correo ajeno no revela a quién pertenece, ni siquiera a la pareja", async () => {
+    const mine = person();
+    const user = randomUUID();
+    await db.query(
+      "insert into auth.users (id, email, aud, role, email_confirmed_at) values ($1, $2, 'authenticated', 'authenticated', now())",
+      [user, mine.email],
+    );
+    await submit(await category(PRIMAVERA), [
+      mine,
+      person({ email: "jugador@openpadel.test", first_name: "Inventado", display_name: "Inventado X." }),
+    ]);
+    await actAs(user);
+    const { rows } = await db.query("select player_one, player_two from public.visible_pairs($1)", [PRIMAVERA]);
+    expect(rows).toEqual([{ player_one: "Ana P.", player_two: "Inventado X." }]);
+    expect(await count("select 1 from public.player_private")).toBe(1);
+  });
+
+  it("rechaza a quien ya tiene pareja en la categoría, salvo que se haya cancelado", async () => {
+    const tc = await category(PRIMAVERA);
+    const shared = person();
+    const first = await submit(tc, [shared, person()]);
+    await rejected(() => submit(tc, [person(), shared]), "player_already_registered");
+    await cancel(first);
+    await submit(tc, [person(), shared]);
+    await checkDeferred();
+  });
+
+  it("un jugador puede estar en dos categorías del torneo, no en tres", async () => {
+    const shared = person();
+    const quinta = await category(PRIMAVERA);
+    const cuarta = await category(PRIMAVERA, "cuarta-masculina");
+    const tercera = await category(PRIMAVERA, "tercera-masculina");
+    const first = await submit(quinta, [shared, person()]);
+    await rejected(() => submit(cuarta, [shared, person()], { max: 1 }), "player_in_too_many_categories");
+    await submit(cuarta, [person(), shared]);
+    await rejected(() => submit(tercera, [shared, person()]), "player_in_too_many_categories");
+    await cancel(first);
+    await submit(tercera, [shared, person()]);
+    await checkDeferred();
+  });
+
+  it("no admite altas fuera de plazo, en categorías cerradas o llenas, ni con otro precio", async () => {
+    const tc = await category(PRIMAVERA);
+    const pair = () => [person(), person()];
+    await rejected(() => submit(tc, pair(), { price: 3000 }), "price_changed");
+    await rejected(() => submit(randomUUID(), pair()), "category_not_available");
+    await rejected(() => submit(tc, [person()]), "pair_requires_two_players");
+    await db.query("savepoint estado");
+    for (const [change, message] of [
+      ["update public.tournament_categories set is_open = false where id = $1", "category_not_available"],
+      ["update public.tournaments set registration_closes_at = now() where id = (select tournament_id from public.tournament_categories where id = $1)", "registration_closed"],
+      ["update public.tournaments set registration_opens_at = now() + interval '1 hour' where id = (select tournament_id from public.tournament_categories where id = $1)", "registration_closed"],
+      ["update public.tournaments set status = 'in_progress' where id = (select tournament_id from public.tournament_categories where id = $1)", "registration_closed"],
+    ]) {
+      await db.query(change, [tc]);
+      await rejected(() => submit(tc, pair()), message);
+      await db.query("rollback to estado");
+    }
+    await db.query("update public.tournament_categories set capacity = 2 where id = $1", [tc]);
+    const first = await submit(tc, pair());
+    await submit(tc, pair());
+    await rejected(() => submit(tc, pair()), "category_full");
+    await cancel(first);
+    await submit(tc, pair());
+  });
+
+  it("solo el servidor puede inscribir", async () => {
+    const tc = await category(PRIMAVERA);
+    for (const user of [null, JUGADOR, ADMIN]) {
+      await db.query("savepoint rol");
+      await actAs(user);
+      await expect(submit(tc, [person(), person()])).rejects.toThrow("permission denied");
+      await db.query("rollback to rol");
+    }
+    await db.query("set local role service_role");
+    await submit(tc, [person(), person()]);
+  });
+
+  it("dos envíos simultáneos con un jugador en común no crean dos parejas", async () => {
+    const a = new pg.Client({ connectionString });
+    const b = new pg.Client({ connectionString });
+    await Promise.all([a.connect(), b.connect()]);
+    try {
+      // El Torneo de Enero ya está abierto. Las dos transacciones se deshacen al final.
+      const shared = person();
+      await a.query("begin");
+      await b.query("begin");
+      const first = await submit(await category(ENERO, "segunda-masculina"), [shared, person()], {}, a);
+      const second = submit(await category(ENERO, "tercera-masculina"), [shared, person()], {}, b).then(
+        () => "aceptada",
+        (error: Error) => error.message,
+      );
+      const early = await Promise.race([
+        second,
+        new Promise((resolve) => setTimeout(() => resolve("esperando"), 300)),
+      ]);
+      expect(early).toBe("esperando");
+      expect(first).toBeTruthy();
+      await a.query("rollback");
+      expect(await second).toBe("aceptada");
+    } finally {
+      await b.query("rollback");
+      await Promise.all([a.end(), b.end()]);
+    }
+  });
+});
+
+describe("cobros y cancelaciones desde el panel", () => {
+  const act = (operation: string, id: string) => db.query(`select public.${operation}($1)`, [id]);
+  const paid = (id: string) =>
+    count("select 1 from public.payments where registration_id = $1 and status = 'succeeded'", [id]);
+  const couple = async (options = {}) =>
+    register(await category(PRIMAVERA), [await player(), await player()], options);
+
+  it("anota el cobro una sola vez, con quién y cuánto, y permite anularlo", async () => {
+    const id = await couple();
+    await actAs(ADMIN);
+    await act("record_registration_payment", id);
+    await act("record_registration_payment", id);
+    const { rows } = await db.query(
+      "select method, amount_cents, recorded_by from public.payments where registration_id = $1",
+      [id],
+    );
+    expect(rows).toEqual([{ method: "manual", amount_cents: 4000, recorded_by: ADMIN }]);
+    await act("undo_registration_payment", id);
+    expect(await paid(id)).toBe(0);
+    await act("record_registration_payment", id);
+    expect(await paid(id)).toBe(1);
+    const log = await db.query("select action from public.audit_log where entity_id = $1 order by id", [id]);
+    expect(log.rows.map((row) => row.action)).toEqual(["payment_recorded", "payment_undone", "payment_recorded"]);
+  });
+
+  it("cancelar libera la plaza y a los jugadores, pero no con el cobro hecho", async () => {
+    const id = await couple();
+    await actAs(ADMIN);
+    await act("record_registration_payment", id);
+    await db.query("savepoint s");
+    await expect(act("cancel_registration", id)).rejects.toThrow("registration_paid");
+    await db.query("rollback to s");
+    await act("undo_registration_payment", id);
+    await act("cancel_registration", id);
+    expect(await one("select status from public.registrations where id = $1", [id])).toBe("cancelled");
+    expect(await count("select 1 from public.registration_players where registration_id = $1 and is_live", [id])).toBe(0);
+    await expect(act("record_registration_payment", id)).rejects.toThrow("registration_not_confirmed");
+  });
+
+  it("no cancela a una pareja que ya está en un sorteo", async () => {
+    const id = await couple();
+    await db.query(
+      `with d as (
+         insert into public.draws (tournament_category_id, random_seed, rules_snapshot)
+         select tournament_category_id, 's', '{}' from public.registrations where id = $1 returning id
+       )
+       insert into public.draw_entries (draw_id, registration_id, position) select id, $1, 1 from d`,
+      [id],
+    );
+    await actAs(ADMIN);
+    await expect(act("cancel_registration", id)).rejects.toThrow("registration_in_draw");
+  });
+
+  it("solo la administración puede cobrar, anular o cancelar", async () => {
+    const id = await couple();
+    for (const [user, message] of [[JUGADOR, "not_admin"], [null, "permission denied"]] as const) {
+      for (const operation of ["record_registration_payment", "undo_registration_payment", "cancel_registration"]) {
+        await db.query("savepoint s");
+        await actAs(user);
+        await expect(act(operation, id)).rejects.toThrow(message);
+        await db.query("rollback to s");
+      }
+    }
+  });
+});
+
+describe("límite de envíos", () => {
+  const allow = (client: string, action = "registration") =>
+    one<boolean>("select public.allow_request($1, $2, 2, 3)", [action, client]);
+  const age = (interval: string) =>
+    db.query("update private.request_attempts set attempted_at = attempted_at - $1::interval", [interval]);
+
+  it("limita por hora y por día, sin mezclar conexiones ni formularios", async () => {
+    expect([await allow("a"), await allow("a"), await allow("a")]).toEqual([true, true, false]);
+    expect(await allow("b")).toBe(true);
+    expect(await allow("a", "access")).toBe(true);
+    await age("61 minutes");
+    expect([await allow("a"), await allow("a")]).toEqual([true, false]);
+    await age("23 hours");
+    expect(await allow("a")).toBe(true);
+    // Lo que tiene más de un día se borra.
+    expect(await count("select 1 from private.request_attempts where attempted_at <= now() - interval '1 day'")).toBe(0);
+  });
+
+  it("solo lo usa el servidor", async () => {
+    await actAs(ADMIN);
+    await expect(allow("a")).rejects.toThrow("permission denied");
+  });
+});
+
 describe("cuentas", () => {
   it("vincula al jugador solo cuando el correo está verificado", async () => {
     const id = await player();
@@ -263,15 +895,21 @@ describe("permisos (RLS)", () => {
     await expect(db.query(`select 1 from public.${table}`)).rejects.toThrow("permission denied");
   });
 
-  it("una visita ve torneos publicados y plazas, pero no borradores, parejas ni cuadros sin decidir", async () => {
+  it("una visita ve torneos publicados y plazas, pero no borradores ni listados de parejas", async () => {
+    const matches = await publishedMatches();
+    expect(matches).toBeGreaterThan(0);
+    const pairs = await publishedPairs(ENERO);
     await actAs(null);
     expect(await count("select 1 from public.tournaments")).toBe(2);
     expect(await count("select 1 from public.tournament_availability($1)", [ENERO])).toBe(6);
-    expect(await count("select 1 from public.visible_pairs($1)", [ENERO])).toBe(0);
-    expect(await count("select 1 from public.matches")).toBe(0);
+    // Solo se conocen las parejas de los cuadros publicados.
+    expect(await count("select 1 from public.visible_pairs($1)", [ENERO])).toBe(pairs);
+    expect(await count("select 1 from public.matches")).toBe(matches);
   });
 
   it("si el torneo lo permite, las parejas confirmadas y los cuadros pasan a ser públicos", async () => {
+    const matches = await publishedMatches();
+    expect(matches).toBeGreaterThan(0);
     await db.query("update public.tournaments set pairs_public = true, draws_public = true where id = $1", [ENERO]);
     const confirmed = await count(
       `select 1 from public.registrations r join public.tournament_categories tc on tc.id = r.tournament_category_id
@@ -280,17 +918,19 @@ describe("permisos (RLS)", () => {
     );
     await actAs(null);
     expect(await count("select 1 from public.visible_pairs($1)", [ENERO])).toBe(confirmed);
-    expect(await count("select 1 from public.matches")).toBe(7);
+    expect(await count("select 1 from public.matches")).toBe(matches);
   });
 
   it("un jugador ve lo suyo y su cuadro, nunca los datos personales ajenos", async () => {
+    const matches = await publishedMatches();
+    expect(matches).toBeGreaterThan(0);
     await actAs(JUGADOR);
     expect(await count("select 1 from public.player_private")).toBe(1);
     expect(await count("select 1 from public.registrations")).toBe(1);
     expect(await count("select 1 from public.registration_players")).toBe(2);
     expect(await count("select 1 from public.payments")).toBe(0);
     expect(await count("select 1 from public.staff_members")).toBe(0);
-    expect(await count("select 1 from public.matches")).toBe(7);
+    expect(await count("select 1 from public.matches")).toBe(matches);
   });
 
   it("un jugador no puede darse permisos, confirmar su pago ni editar torneos", async () => {
