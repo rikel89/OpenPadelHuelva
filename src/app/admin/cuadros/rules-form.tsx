@@ -5,7 +5,7 @@ import { FormFooter } from "@/components/form/form-footer";
 import { useFormAction } from "@/components/form/use-form-action";
 import { Select } from "@/components/ui/select";
 import { saveCompetitionRules } from "@/modules/competition/actions";
-import { FORMATS, type Format } from "@/modules/competition/rules-form";
+import { FORMATS, OTHER_FORMAT_LABEL, type Format } from "@/modules/competition/rules-form";
 
 type Choice = "" | "yes" | "no";
 
@@ -50,7 +50,7 @@ export function RulesForm({
       <Field
         name="scoring"
         label="Formato de los partidos"
-        hint="Sirve para detectar marcadores imposibles. Sin decidir, solo se comprueba quién gana más sets."
+        hint="Sirve para detectar marcadores imposibles. Con otro formato solo se comprueba quién gana más sets."
         error={errors.scoring}
       >
         {(field) => (
@@ -61,6 +61,7 @@ export function RulesForm({
                 {label}
               </option>
             ))}
+            <option value="other">{OTHER_FORMAT_LABEL}</option>
           </Select>
         )}
       </Field>

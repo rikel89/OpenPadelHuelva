@@ -1,6 +1,8 @@
 import "server-only";
+import { formatDate } from "@/lib/dates";
 import { createClient } from "@/lib/supabase/server";
 import type { ExportRow } from "@/modules/exports/registrations";
+import { submittedPlayerSchema } from "@/modules/players/schema";
 import { getAvailability, getVisiblePairs } from "@/modules/tournaments/queries";
 
 function unwrap<T>(result: { data: T | null; error: unknown }, what: string): T {
@@ -81,7 +83,8 @@ export async function listRegistrations(tournamentId: string) {
       .from("registrations")
       .select(
         `id, reference, status, price_cents, created_at, notes,
-         registration_submissions (needs_review),
+         registration_submissions (slot, needs_review, submitted),
+         registration_players (slot, player_id, replaced_at),
          tournament_categories!inner (tournament_id, categories (short_name)),
          payments (status)`,
       )
@@ -94,6 +97,16 @@ export async function listRegistrations(tournamentId: string) {
     ...row,
     isPaid: row.payments.some((payment) => payment.status === "succeeded"),
     pair: pairs.get(row.id) ?? "Pareja sin nombre visible",
+    /** Jugadores cuyos datos enviados no coinciden con su ficha. En una cancelada ya da igual. */
+    toReview:
+      row.status === "confirmed"
+        ? row.registration_submissions
+            .filter((submission) => submission.needs_review)
+            .flatMap(({ slot, submitted }) => {
+              const player = row.registration_players.find((p) => p.slot === slot && p.replaced_at === null);
+              return player ? [{ playerId: player.player_id, name: submittedPlayerSchema.parse(submitted).display_name }] : [];
+            })
+        : [],
   }));
 }
 
@@ -173,6 +186,55 @@ export async function getPlayer(playerId: string) {
     .maybeSingle();
   if (error) throw new Error("No se ha podido cargar el jugador", { cause: error });
   return data;
+}
+
+/** Inscripciones vigentes en las que se escribieron de un jugador datos distintos de los de su ficha. */
+export async function listPlayerReviews(player: NonNullable<Awaited<ReturnType<typeof getPlayer>>>) {
+  const supabase = await createClient();
+  const rows = unwrap(
+    await supabase
+      .from("registration_players")
+      .select(
+        `slot, registrations!inner (id, status, created_at, registration_submissions!inner (slot, submitted, needs_review),
+           tournament_categories (categories (name), tournaments (name)))`,
+      )
+      .eq("player_id", player.player_id)
+      .is("replaced_at", null)
+      .eq("registrations.status", "confirmed")
+      .eq("registrations.registration_submissions.needs_review", true),
+    "los datos por revisar",
+  );
+  return rows
+    .sort((a, b) => b.registrations.created_at.localeCompare(a.registrations.created_at))
+    .flatMap(({ slot, registrations: registration }) => {
+      const submission = registration.registration_submissions.find((s) => s.slot === slot);
+      if (!submission || (slot !== 1 && slot !== 2)) return [];
+      const submitted = submittedPlayerSchema.parse(submission.submitted);
+      const { categories: category, tournaments: tournament } = registration.tournament_categories;
+      const review: { registrationId: string; slot: 1 | 2; origin: string } = {
+        registrationId: registration.id,
+        slot,
+        origin: `${tournament.name}, ${category.name}`,
+      };
+      return [
+        {
+          ...review,
+          differences: [
+            {
+              label: "Nombre",
+              profile: `${player.first_name} ${player.last_name}`,
+              submitted: `${submitted.first_name} ${submitted.last_name}`,
+            },
+            { label: "Teléfono", profile: player.phone, submitted: submitted.phone },
+            {
+              label: "Nacimiento",
+              profile: formatDate(player.birth_date),
+              submitted: formatDate(submitted.birth_date),
+            },
+          ].filter(({ profile, submitted: value }) => profile !== value),
+        },
+      ];
+    });
 }
 
 export async function listCatalog() {

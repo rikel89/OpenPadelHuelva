@@ -16,7 +16,7 @@ supabase/         Migraciones, datos de demostración, plantilla de correo y pru
 
 1. **Las reglas son funciones puras.** `modules/competition` y `modules/registrations` no importan React, Next ni Supabase.
 2. **La base de datos garantiza lo que no puede fallar:** aforo, dos jugadores por pareja, jugador no repetido, solo confirmadas en el sorteo y permisos.
-3. **Una regla sin decidir no tiene valor por defecto.** `requireRules` falla e indica cuál falta. `matches` guarda a dónde avanzan ganador y perdedor como dato.
+3. **Una regla sin decidir no tiene valor por defecto.** `requireRules` falla e indica cuál falta. Las pocas excepciones están en `PROVISIONAL_RULES` y el panel las marca como provisionales. `matches` guarda a dónde avanzan ganador y perdedor como dato.
 4. **Todo cerrado por defecto.** Cada tabla tiene RLS y cada permiso se concede de forma explícita.
 
 ## Modelo de entidades
@@ -62,6 +62,8 @@ Además: `staff_members` (permisos), `stripe_events` (sin uso, para el pago en l
 - **Cambios de aforo y categorías:** las plazas no bajan de las ocupadas y una categoría con inscripciones no se quita. Lo garantiza la base de datos, y el panel guarda todas las categorías de un torneo en una sola transacción.
 - **Estado del torneo:** los cambios posibles están en `modules/tournaments/status.ts`. Un torneo con inscripciones no vuelve a borrador, porque sus jugadores dejarían de verlo.
 - **Dirección web del torneo:** sale del nombre y se fija al publicar, para no romper enlaces compartidos.
+- **Duplicar un torneo:** `duplicate_tournament` crea un borrador con la configuración del original en una transacción. No copia el cartel, que lleva las fechas, ni nada de las inscripciones o la competición.
+- **Corrección de jugadores:** `update_player` cambia la ficha y el nombre público. Si cambia el correo, el acceso pasa a la cuenta que lo tenga verificado. El registro anota qué campos cambiaron, sin sus valores. Los datos dudosos de una inscripción se resuelven en la ficha: se deja como está o toma los enviados.
 - **Registro de cambios:** un trigger anota en `audit_log` quién cambió qué en torneos y categorías.
 - **Carteles y logotipos:** se guardan en la tabla `images`, no en Supabase Storage, para que funcionen también en una base local sin ese servicio. El servidor los reduce, los pasa a WebP y les quita los metadatos. `/imagenes/<id>.webp` los sirve con caché permanente, porque cada versión tiene su propio id; al sustituir una imagen, un trigger borra la anterior. Conocer el id basta para verla, aunque el torneo sea un borrador.
 - **Sustituciones:** cierran la fila anterior y crean otra. El histórico no se pierde.

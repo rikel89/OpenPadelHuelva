@@ -34,6 +34,15 @@ export const playerInputSchema = z.object({
 
 export type PlayerInput = z.infer<typeof playerInputSchema>;
 
+/** Datos de un jugador tal como los guarda cada inscripción en `registration_submissions`. */
+export const submittedPlayerSchema = z.object({
+  first_name: z.string(),
+  last_name: z.string(),
+  phone: z.string(),
+  birth_date: z.string(),
+  display_name: z.string(),
+});
+
 /** Nombre que se muestra a otras personas: "Jesús Romero" pasa a "Jesús R." */
 export function publicDisplayName(firstName: string, lastName: string): string {
   const initial = [...lastName.trim()][0];

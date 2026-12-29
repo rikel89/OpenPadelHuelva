@@ -693,6 +693,177 @@ describe("gestión de torneos", () => {
   });
 });
 
+describe("duplicar torneos", () => {
+  const duplicate = (source: string, slug = `copia-${randomUUID()}`) =>
+    one("select public.duplicate_tournament($1, 'Copia', $2, '2027-06-12', '2027-06-13')", [source, slug]);
+
+  it("copia la configuración en un borrador, sin inscripciones ni cartel", async () => {
+    const quinta = await category(ENERO);
+    await db.query("update public.tournament_categories set is_open = false, capacity = 14, price_cents = 3550 where id = $1", [quinta]);
+    await db.query("update public.tournaments set regulations = 'Bolas nuevas', rules = '{\"byeLoserGoesToConsolation\": true}' where id = $1", [ENERO]);
+    const sponsor = await one("insert into public.sponsors (name) values ('Prueba') returning id");
+    await actAs(ADMIN);
+    await db.query("select public.save_tournament_sponsors($1, $2)", [ENERO, [sponsor]]);
+    await db.query("select public.set_tournament_poster($1, $2)", [
+      ENERO, JSON.stringify({ content: "YQ==", width: 1, height: 1 }),
+    ]);
+    await db.query("select public.save_tournament_prizes($1, $2)", [ENERO, JSON.stringify([
+      { title: "Pala", tournament_category_id: quinta, bracket: "main" },
+      { title: "Camiseta" },
+    ])]);
+
+    const id = await duplicate(ENERO);
+    const { rows } = await db.query(
+      `select t.status, t.regulations, t.rules, t.poster_id, t.registration_opens_at, t.club_id = o.club_id as same_club
+         from public.tournaments t, public.tournaments o where t.id = $1 and o.id = $2`,
+      [id, ENERO],
+    );
+    expect(rows).toEqual([{
+      status: "draft", regulations: "Bolas nuevas", rules: { byeLoserGoesToConsolation: true },
+      poster_id: null, registration_opens_at: null, same_club: true,
+    }]);
+    const copied = await category(id);
+    expect(
+      (await db.query("select capacity, price_cents, is_open from public.tournament_categories where id = $1", [copied])).rows,
+    ).toEqual([{ capacity: 14, price_cents: 3550, is_open: true }]);
+    const categories = "select 1 from public.tournament_categories where tournament_id = $1";
+    expect(await count(categories, [id])).toBe(await count(categories, [ENERO]));
+    const prizes = await db.query(
+      "select title, tournament_category_id, bracket from public.tournament_prizes where tournament_id = $1 order by sort_order",
+      [id],
+    );
+    expect(prizes.rows).toEqual([
+      { title: "Pala", tournament_category_id: copied, bracket: "main" },
+      { title: "Camiseta", tournament_category_id: null, bracket: null },
+    ]);
+    expect(await one("select sponsor_id from public.tournament_sponsors where tournament_id = $1", [id])).toBe(sponsor);
+    // Sin inscripciones, el borrador se puede eliminar.
+    await db.query("select public.delete_draft_tournament($1)", [id]);
+  });
+
+  it("deja fuera las categorías retiradas del catálogo y sus premios", async () => {
+    const quinta = await category(ENERO);
+    await actAs(ADMIN);
+    await db.query("select public.save_tournament_prizes($1, $2)", [
+      ENERO, JSON.stringify([{ title: "Pala", tournament_category_id: quinta }]),
+    ]);
+    await db.query("update public.categories set is_active = false where slug = 'quinta-masculina'");
+    const id = await duplicate(ENERO);
+    expect(await category(id)).toBeUndefined();
+    expect(await count("select 1 from public.tournament_prizes where tournament_id = $1", [id])).toBe(0);
+  });
+
+  it("solo la administración duplica, y solo torneos que existen", async () => {
+    for (const [user, message] of [[JUGADOR, "not_admin"], [null, "permission denied"]] as const) {
+      await db.query("savepoint s");
+      await actAs(user);
+      await expect(duplicate(ENERO)).rejects.toThrow(message);
+      await db.query("rollback to s");
+    }
+    await actAs(ADMIN);
+    await expect(duplicate(randomUUID())).rejects.toThrow("tournament_not_found");
+  });
+});
+
+describe("corrección de jugadores", () => {
+  const birth = "1990-01-01";
+  const update = (id: string, changes: Record<string, string> = {}) => {
+    const data = {
+      first: "Prueba", last: "Prueba", display: "Prueba P.", email: "nuevo@example.com",
+      phone: "+34600000000", birth, ...changes,
+    };
+    return db.query("select public.update_player($1, $2, $3, $4, $5, $6, $7)", [
+      id, data.first, data.last, data.display, data.email, data.phone, data.birth,
+    ]);
+  };
+  const emailOf = (id: string) => one("select email from public.player_private where player_id = $1", [id]);
+  const userOf = (id: string) => one<string | null>("select user_id from public.player_private where player_id = $1", [id]);
+  const account = async (email: string) => {
+    const id = randomUUID();
+    await db.query(
+      "insert into auth.users (id, email, aud, role, email_confirmed_at) values ($1, $2, 'authenticated', 'authenticated', now())",
+      [id, email],
+    );
+    return id;
+  };
+
+  it("cambia la ficha y el nombre público, y anota los campos sin sus valores", async () => {
+    const id = await player();
+    const email = await emailOf(id);
+    await actAs(ADMIN);
+    const data = { email, first: "Marta", last: "Gil", display: "Marta G.", phone: "+34611111111" };
+    await update(id, data);
+    await update(id, data);
+    expect(await one("select display_name from public.players where id = $1", [id])).toBe("Marta G.");
+    expect(await one("select phone from public.player_private where player_id = $1", [id])).toBe("+34611111111");
+    const { rows } = await db.query(
+      "select actor_id, action, changes from public.audit_log where entity = 'players' and entity_id = $1", [id],
+    );
+    expect(rows).toEqual([
+      { actor_id: ADMIN, action: "update", changes: { fields: ["first_name", "last_name", "phone"] } },
+    ]);
+  });
+
+  it("al cambiar el correo, el acceso pasa de la cuenta anterior a la nueva", async () => {
+    const id = await player();
+    const old = await account(await emailOf(id));
+    expect(await userOf(id)).toBe(old);
+    const next = await account("nuevo@example.com");
+    await actAs(ADMIN);
+    await update(id, { email: "sin-cuenta@example.com" });
+    expect(await userOf(id)).toBeNull();
+    await update(id);
+    expect(await userOf(id)).toBe(next);
+    // Cambiar otro dato no toca el acceso.
+    await update(id, { phone: "+34622222222" });
+    expect(await userOf(id)).toBe(next);
+  });
+
+  it("no admite el correo de otro jugador", async () => {
+    const [id, other] = [await player(), await player()];
+    const email = await emailOf(other);
+    await actAs(ADMIN);
+    await expect(update(id, { email })).rejects.toMatchObject({ code: "23505" });
+  });
+
+  it("los datos por revisar se dan por buenos al confirmarlos o al coincidir con la ficha", async () => {
+    const id = await player();
+    const email = await emailOf(id);
+    const submitted = (phone: string) =>
+      JSON.stringify({ first_name: "PRUEBA", last_name: "prueba", phone, birth_date: birth, display_name: "PRUEBA P." });
+    const first = await register(await category(PRIMAVERA), [id, await player()]);
+    const second = await register(await category(PRIMAVERA, "cuarta-masculina"), [await player(), id]);
+    await db.query(
+      "insert into public.registration_submissions (registration_id, slot, submitted, needs_review) values ($1, 1, $2, true), ($3, 2, $4, true)",
+      [first, submitted("+34611111111"), second, submitted("+34622222222")],
+    );
+    const pending = async () =>
+      (await db.query("select registration_id from public.registration_submissions where needs_review and registration_id = any($1)", [[first, second]]))
+        .rows.map((row) => row.registration_id);
+    await actAs(ADMIN);
+    await update(id, { email, phone: "+34611111111" });
+    expect(await pending()).toEqual([second]);
+    await db.query("select public.resolve_player_review($1, 2::smallint)", [second]);
+    expect(await pending()).toEqual([]);
+    expect(await one("select phone from public.player_private where player_id = $1", [id])).toBe("+34611111111");
+  });
+
+  it("solo la administración corrige y revisa", async () => {
+    const id = await player();
+    for (const [user, message] of [[JUGADOR, "not_admin"], [null, "permission denied"]] as const) {
+      for (const call of [
+        () => update(id),
+        () => db.query("select public.resolve_player_review($1, 1::smallint)", [randomUUID()]),
+      ]) {
+        await db.query("savepoint s");
+        await actAs(user);
+        await expect(call()).rejects.toThrow(message);
+        await db.query("rollback to s");
+      }
+    }
+  });
+});
+
 describe("carteles y patrocinadores", () => {
   const image = (content = "cartel") =>
     JSON.stringify({ content: Buffer.from(content).toString("base64"), width: 10, height: 20 });

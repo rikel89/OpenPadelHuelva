@@ -565,6 +565,9 @@ isOneToOne: true
 "discard_draft_draw":
 { Args: { "p_actor_id": string,"p_draw_id": string }; Returns: undefined
                            },
+"duplicate_tournament":
+{ Args: { "p_closes_at"?: string,"p_ends_on": string,"p_name": string,"p_opens_at"?: string,"p_slug": string,"p_source_id": string,"p_starts_on": string }; Returns: string
+                           },
 "finish_email":
 { Args: { "p_error"?: string,"p_id": string,"p_result": string }; Returns: undefined
                            },
@@ -576,6 +579,9 @@ isOneToOne: true
                            },
 "record_registration_payment":
 { Args: { "p_registration_id": string }; Returns: undefined
+                           },
+"resolve_player_review":
+{ Args: { "p_registration_id": string,"p_slot": number }; Returns: undefined
                            },
 "retry_emails":
 { Args: { "p_tournament_id": string }; Returns: undefined
@@ -614,6 +620,9 @@ isOneToOne: true
                            },
 "undo_registration_payment":
 { Args: { "p_registration_id": string }; Returns: undefined
+                           },
+"update_player":
+{ Args: { "p_birth_date": string,"p_display_name": string,"p_email": string,"p_first_name": string,"p_last_name": string,"p_phone": string,"p_player_id": string }; Returns: undefined
                            },
 "visible_pairs":
 { Args: { "p_tournament_id": string }; Returns: {

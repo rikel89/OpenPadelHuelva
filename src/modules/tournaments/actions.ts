@@ -109,6 +109,41 @@ export async function saveTournament(
   return { status: "saved" };
 }
 
+/** Crea un borrador con la configuración de otro torneo, y nombre y fechas nuevos. */
+export async function duplicateTournament(
+  sourceId: string,
+  _: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  await requireAdmin("/admin/torneos");
+  // Los textos y la sede los copia la base de datos: del formulario solo llegan el nombre y las fechas.
+  const parsed = tournamentSchema.safeParse({
+    ...Object.fromEntries(formData),
+    description: "",
+    regulations: "",
+    clubId: "",
+  });
+  if (!parsed.success) return invalidForm(parsed.error);
+
+  const { fields } = parsed.data;
+  const supabase = await createClient();
+  const { data, error } = await withFreeSlug(fields.name, (slug) =>
+    supabase.rpc("duplicate_tournament", {
+      p_source_id: sourceId,
+      p_name: fields.name,
+      p_slug: slug,
+      p_starts_on: fields.starts_on,
+      p_ends_on: fields.ends_on,
+      p_opens_at: fields.registration_opens_at ?? undefined,
+      p_closes_at: fields.registration_closes_at ?? undefined,
+    }),
+  );
+  if (error?.message === "tournament_not_found") return formError("El torneo original ya no existe.");
+  if (error) return failed("duplicateTournament", error);
+  refreshPages();
+  redirect(`/admin/torneos/${data}`);
+}
+
 export async function saveTournamentCategories(
   tournamentId: string,
   _: FormState,

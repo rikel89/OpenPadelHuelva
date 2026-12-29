@@ -65,6 +65,9 @@ export default async function ManageTournamentPage({ params }: PageProps<"/admin
             {tournament.status === "draft" ? "Vista previa" : "Ver en la web"}
           </Link>
         </Button>
+        <Button asChild variant="outline">
+          <Link href={`/admin/torneos/${tournament.id}/duplicar`}>Duplicar</Link>
+        </Button>
       </div>
 
       {missing.length > 0 && (

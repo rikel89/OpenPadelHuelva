@@ -3,7 +3,8 @@ import { z } from "zod";
 /**
  * Reglas deportivas configurables por torneo y, si hace falta, por categoría.
  *
- * Una clave que no está en el torneo, en la categoría ni en COMPANY_RULES está "sin decidir".
+ * Una clave que no está en el torneo, en la categoría, en COMPANY_RULES ni en PROVISIONAL_RULES está
+ * "sin decidir".
  * Nunca se sustituye por un valor supuesto:
  * quien la necesite debe pedirla con `requireRules`, que falla indicando cuál falta.
  * Las opciones de cada regla son vocabulario, no una recomendación (ver PENDING_DECISIONS.md).
@@ -16,6 +17,7 @@ export const competitionRulesSchema = z.strictObject({
    */
   byeLoserGoesToConsolation: z.boolean().optional(),
   seedingEnabled: z.boolean().optional(),
+  /** Null: otro formato. Solo se comprueba quién gana más sets. */
   scoring: z
     .strictObject({
       setsToWin: z.number().int().min(1).max(3),
@@ -24,6 +26,7 @@ export const competitionRulesSchema = z.strictObject({
       goldenPoint: z.boolean().optional(),
       finalSet: z.enum(["full_set", "super_tiebreak"]),
     })
+    .nullable()
     .optional(),
   /** En cuántas categorías del mismo torneo puede inscribirse un jugador. */
   maxCategoriesPerPlayer: z.number().int().min(1).optional(),
@@ -70,13 +73,33 @@ export const COMPANY_RULES: CompetitionRules = {
   maxCategoriesPerPlayer: 2,
 };
 
-/** De menos a más prioridad, clave a clave: empresa, torneo y categoría. */
+/**
+ * Valores para poder avanzar, SIN confirmar por la empresa (ver PENDING_DECISIONS.md).
+ * Al confirmarse, pasan a COMPANY_RULES con el valor que diga la empresa.
+ */
+export const PROVISIONAL_RULES: CompetitionRules = {
+  byeLoserGoesToConsolation: true,
+  scoring: { setsToWin: 2, gamesPerSet: 6, finalSet: "super_tiebreak" },
+};
+
+/** De menos a más prioridad, clave a clave: provisional, empresa, torneo y categoría. */
 export function resolveRules(tournament: unknown, category: unknown = {}): CompetitionRules {
   return {
+    ...PROVISIONAL_RULES,
     ...COMPANY_RULES,
     ...competitionRulesSchema.parse(tournament),
     ...competitionRulesSchema.parse(category),
   };
+}
+
+/** Reglas que se aplican con un valor provisional porque nadie las ha elegido todavía. */
+export function provisionalRules(tournament: unknown, category: unknown = {}): RuleKey[] {
+  const chosen = {
+    ...COMPANY_RULES,
+    ...competitionRulesSchema.parse(tournament),
+    ...competitionRulesSchema.parse(category),
+  };
+  return (Object.keys(PROVISIONAL_RULES) as RuleKey[]).filter((key) => chosen[key] === undefined);
 }
 
 export function undecidedRules(rules: CompetitionRules): RuleKey[] {

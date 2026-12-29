@@ -15,7 +15,7 @@ import { drawProblem } from "./draw-check";
 import { getDraw, listConfirmedPairs } from "./queries";
 import { readResultForm, resultFormSchema, toResult } from "./result-form";
 import { changedRows, toRow } from "./rows";
-import { competitionRulesSchema, resolveRules, type CompetitionRules } from "./rules";
+import { competitionRulesSchema, provisionalRules, resolveRules, type CompetitionRules } from "./rules";
 import { FORMATS, rulesFormSchema } from "./rules-form";
 
 const PATH = "/admin/cuadros";
@@ -83,6 +83,8 @@ export async function createDraw(categoryId: string): Promise<FormState> {
   if (!category) return formError(REJECTIONS.category_not_available);
 
   const rules = resolveRules(category.tournaments.rules, category.rules);
+  // Un formato provisional no se fija en el sorteo: al confirmarse, valdrá también para este cuadro.
+  if (provisionalRules(category.tournaments.rules, category.rules).includes("scoring")) delete rules.scoring;
   const pairs = await listConfirmedPairs(categoryId);
   const problem = drawProblem(pairs.length, rules);
   if (problem) return formError(problem.message);
@@ -170,7 +172,7 @@ export async function saveResult(
       ...resolveRules(tournaments.rules, rules),
       ...competitionRulesSchema.parse(draw.rules_snapshot),
     };
-    const outcome = toResult(parsed.data, scoring);
+    const outcome = toResult(parsed.data, scoring ?? undefined);
     if ("problem" in outcome) {
       return formError("No se ha guardado nada.", { [outcome.problem.field]: outcome.problem.message });
     }
@@ -229,7 +231,7 @@ export async function saveCompetitionRules(
     ...competitionRulesSchema.parse(current.data.rules),
     consolationEnabled: toBoolean[consolation],
     byeLoserGoesToConsolation: toBoolean[byes],
-    scoring: scoring ? FORMATS[scoring].scoring : undefined,
+    scoring: scoring === "other" ? null : scoring ? FORMATS[scoring].scoring : undefined,
   };
   const { error } = await supabase
     .from("tournaments")

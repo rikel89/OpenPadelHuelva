@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Download } from "lucide-react";
 import { EmptyState } from "@/components/states";
 import { TournamentPicker } from "@/components/tournament-picker";
@@ -93,11 +94,14 @@ export default async function AdminRegistrationsPage({
                       <span className="mt-1 block text-xs text-muted-foreground md:hidden">
                         {category}, {formatCents(row.price_cents)}
                       </span>
-                      {row.registration_submissions.some((s) => s.needs_review) && (
-                        <span className="mt-1 block text-xs font-semibold text-[#5c3d00]">
-                          Los datos enviados no coinciden con el perfil
+                      {row.toReview.map(({ playerId, name }) => (
+                        <span key={playerId} className="mt-1 block text-xs font-semibold text-[#5c3d00]">
+                          Los datos de {name} no coinciden con su ficha.{" "}
+                          <Link href={`/admin/jugadores/${playerId}`} className="underline underline-offset-4">
+                            Revisar
+                          </Link>
                         </span>
-                      )}
+                      ))}
                       {row.notes && (
                         <span className="mt-1 block max-w-prose whitespace-pre-line break-words text-xs text-muted-foreground">
                           {row.notes}
