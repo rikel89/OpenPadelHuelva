@@ -62,6 +62,7 @@ El cuadro real aportado tiene 8 parejas: quienes pierden en cuartos juegan las s
 
 - Cuentas de la empresa en Supabase, Vercel y Resend, y dominio definitivo.
 - **Pago en línea:** aparcado. La integración con Stripe está hecha en la rama `claude/project-thread-mzwm0i`, por si se retoma.
-- Nombre definitivo del producto.
+- Nombre definitivo del producto. La portada dice «Open Pádel Huelva» y el resto de la aplicación «Open Pádel Tour».
+- Fotografía de la portada: es una imagen ilustrativa generada, no una foto de la empresa.
 - Logotipo en formato vectorial original. El actual se ha trazado a partir de una imagen.
 - Visibilidad del repositorio: ahora es público.

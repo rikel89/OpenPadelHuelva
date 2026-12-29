@@ -13,6 +13,8 @@ const nextConfig: NextConfig = {
   allowedDevOrigins: ["127.0.0.1"],
   // Carteles y logotipos. El navegador reduce antes los que pasan de MAX_UPLOAD_BYTES (modules/images/limits.ts).
   experimental: { serverActions: { bodySizeLimit: "4.3mb" } },
+  // 90 es para la foto y el logotipo de la portada, que se ven a gran tamaño.
+  images: { qualities: [75, 90] },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

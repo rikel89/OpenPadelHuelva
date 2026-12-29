@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Barlow_Condensed, Inter } from "next/font/google";
+import { getPublicEnv } from "@/lib/env";
 import "./globals.css";
 
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
@@ -11,6 +12,7 @@ const barlow = Barlow_Condensed({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(getPublicEnv().NEXT_PUBLIC_SITE_URL),
   title: { default: "Open Pádel Tour", template: "%s | Open Pádel Tour" },
   description: "Torneos de pádel por parejas organizados por Open Pádel Huelva.",
   applicationName: "Open Pádel Tour",
@@ -21,7 +23,11 @@ export const viewport: Viewport = { themeColor: "#06172E", viewportFit: "cover" 
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="es" className={`${inter.variable} ${barlow.variable} antialiased`}>
+    <html
+      lang="es"
+      data-scroll-behavior="smooth"
+      className={`${inter.variable} ${barlow.variable} antialiased`}
+    >
       <body className="min-h-dvh font-sans">
         <a
           href="#contenido"

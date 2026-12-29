@@ -4,8 +4,8 @@ Una sola aplicación Next.js (App Router) sobre Supabase. Sin microservicios ni 
 
 ```
 src/
-  app/            Rutas: (publica), acceso, auth/confirm, mi (jugador), admin
-  components/     brand (logotipo y pista), ui (shadcn), piezas compartidas
+  app/            Rutas: (portada), (publica), acceso, auth/confirm, mi (jugador), admin
+  components/     landing (portada), brand (logotipo y pista), ui (shadcn), piezas compartidas
   modules/        Dominio: auth, tournaments, registrations, players, competition, exports, images, limits, notifications, admin
   lib/            Supabase, entorno, fechas, dinero
 assets/fonts/     Tipografías de los PDF, recortadas a los caracteres latinos (licencia OFL)
@@ -100,3 +100,5 @@ El servidor guarda lo calculado con `save_draft_draw`, `publish_draw` y `save_ma
 ## Diseño
 
 Azul `#003D91`, marino `#06172E`, lima `#CCFF00`, blanco y gris `#F2F5F9`. Barlow Condensed para titulares e Inter para el resto. La cabecera reproduce la imagen corporativa: pista azul, sombra de la valla y línea lima. La lima se usa sobre fondos oscuros o con texto marino, nunca como texto sobre blanco, porque no se leería.
+
+La portada (`/`) sigue un diseño propio entregado por la empresa, con su cabecera y su pie. Sus estilos están en `components/landing/landing.module.css` y no afectan al resto. El torneo que destaca, sus plazas y sus precios salen de los mismos servicios que la ficha. Sin torneos publicados anuncia la próxima convocatoria sin fechas ni precios. El cuadro y el teléfono son demostraciones con datos ficticios.
