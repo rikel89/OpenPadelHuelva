@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 import { Brand } from "./landing-header";
 import styles from "./landing.module.css";
 
-export function ClosingCta({ playerPath }: { playerPath: string }) {
+export function ClosingCta({ areaPath, areaLabel }: { areaPath: string; areaLabel: string }) {
   return (
     <section className={styles.cta}>
       <div className={cn(styles.wrap, styles.ctaInner)}>
@@ -11,8 +11,8 @@ export function ClosingCta({ playerPath }: { playerPath: string }) {
           <h2>Nos vemos en la pista.</h2>
           <p>Open Pádel Huelva · Tu próxima competición.</p>
         </div>
-        <Link href={playerPath} className={cn(styles.btn, styles.navy)}>
-          Área de jugador
+        <Link href={areaPath} className={cn(styles.btn, styles.navy)}>
+          {areaLabel}
         </Link>
       </div>
     </section>

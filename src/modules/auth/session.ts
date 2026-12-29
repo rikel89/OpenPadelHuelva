@@ -3,7 +3,7 @@ import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 
-export type SessionUser = { id: string; email: string; isAdmin: boolean };
+export type SessionUser = { id: string; email: string; isAdmin: boolean; isPlayer: boolean };
 
 /** Usuario verificado de la petición. `cache` evita repetir la consulta al pintar una página. */
 export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
@@ -11,17 +11,18 @@ export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
   const { data } = await supabase.auth.getClaims();
   if (!data?.claims) return null;
 
-  const { data: staff, error } = await supabase
-    .from("staff_members")
-    .select("role")
-    .eq("user_id", data.claims.sub)
-    .maybeSingle();
+  const [staff, player] = await Promise.all([
+    supabase.from("staff_members").select("role").eq("user_id", data.claims.sub).maybeSingle(),
+    supabase.from("player_private").select("player_id").eq("user_id", data.claims.sub).maybeSingle(),
+  ]);
+  const error = staff.error ?? player.error;
   if (error) throw new Error("No se han podido comprobar los permisos", { cause: error });
 
   return {
     id: data.claims.sub,
     email: data.claims.email ?? "",
-    isAdmin: staff?.role === "admin",
+    isAdmin: staff.data?.role === "admin",
+    isPlayer: player.data !== null,
   };
 });
 

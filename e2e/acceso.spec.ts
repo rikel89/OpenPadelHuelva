@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { createPassword, LOCAL_PASSWORD, signIn, unique } from "./helpers";
+import { createPassword, LOCAL_PASSWORD, sessionFile, signIn, unique } from "./helpers";
 
 test("crear la contraseña, entrar, equivocarse y recuperarla", async ({ page, browser }) => {
   const email = `nueva.${unique()}@openpadel.test`;
@@ -39,4 +39,19 @@ test("sin sesión no se puede elegir contraseña y un enlace gastado pide otro",
   await page.goto("/auth/confirm?next=&token_hash=no-vale");
   await page.getByRole("button", { name: "Crear mi contraseña" }).click();
   await expect(page.getByText("Ese enlace ha caducado o ya se ha usado. Pide uno nuevo.")).toBeVisible();
+});
+
+test.describe("quien organiza y no juega", () => {
+  test.use({ storageState: sessionFile("admin") });
+
+  test("los enlaces de acceso llevan al panel, no a una competición vacía", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByRole("link", { name: "Área de jugador" })).toHaveCount(0);
+    await page.getByRole("banner").getByRole("link", { name: "Administración" }).click();
+    await expect(page).toHaveURL(/\/admin$/);
+    await page.goto("/torneos");
+    await expect(page.locator('a[href="/mi"]')).toHaveCount(0);
+    await page.goto("/mi");
+    await expect(page).toHaveURL(/\/admin$/);
+  });
 });

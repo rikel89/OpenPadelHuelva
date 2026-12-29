@@ -13,14 +13,22 @@ export function Brand() {
   );
 }
 
-export function LandingHeader({ playerPath, isAdmin }: { playerPath: string; isAdmin: boolean }) {
+export function LandingHeader({
+  areaPath,
+  areaLabel,
+  showAdmin,
+}: {
+  areaPath: string;
+  areaLabel: string;
+  showAdmin: boolean;
+}) {
   return (
     <header className={cn(styles.header, "on-dark")}>
       <div className={cn(styles.wrap, styles.headInner)}>
         <Brand />
-        <HeaderMenu isAdmin={isAdmin} />
-        <Link href={playerPath} className={cn(styles.btn, styles.lime)}>
-          Área de jugador
+        <HeaderMenu showAdmin={showAdmin} />
+        <Link href={areaPath} className={cn(styles.btn, styles.lime)}>
+          {areaLabel}
         </Link>
       </div>
     </header>

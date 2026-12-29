@@ -13,7 +13,7 @@ const SECTIONS = [
 ];
 
 /** Navegación por secciones; en móvil se abre con un botón. */
-export function HeaderMenu({ isAdmin }: { isAdmin: boolean }) {
+export function HeaderMenu({ showAdmin }: { showAdmin: boolean }) {
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
   const closeOnEscape = (event: React.KeyboardEvent) => event.key === "Escape" && close();
@@ -41,7 +41,7 @@ export function HeaderMenu({ isAdmin }: { isAdmin: boolean }) {
             {label}
           </a>
         ))}
-        {isAdmin && <Link href="/admin">Administración</Link>}
+        {showAdmin && <Link href="/admin">Administración</Link>}
       </nav>
     </>
   );

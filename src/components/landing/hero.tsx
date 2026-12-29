@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 import hero from "./assets/hero.png";
 import styles from "./landing.module.css";
 
-export function Hero({ playerPath }: { playerPath: string }) {
+export function Hero({ areaPath }: { areaPath: string }) {
   return (
     <section className={cn(styles.hero, "on-dark")}>
       {/* La foto se recorta por los lados: en móvil hay que pedirla al ancho que ocupa sin recortar. */}
@@ -38,7 +38,7 @@ export function Hero({ playerPath }: { playerPath: string }) {
           <a href="#torneos" className={cn(styles.btn, styles.lime)}>
             Explorar torneos
           </a>
-          <Link href={playerPath} className={cn(styles.btn, styles.ghost)}>
+          <Link href={areaPath} className={cn(styles.btn, styles.ghost)}>
             Acceder a la plataforma
           </Link>
         </div>

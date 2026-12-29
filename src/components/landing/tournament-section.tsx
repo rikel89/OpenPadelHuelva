@@ -33,12 +33,12 @@ export function TournamentSection({
   tournament,
   availability,
   others,
-  playerPath,
+  areaPath,
 }: {
   tournament: Tournament | null;
   availability: Availability;
   others: TournamentSummary[];
-  playerPath: string;
+  areaPath: string;
 }) {
   const now = new Date();
   return (
@@ -60,7 +60,7 @@ export function TournamentSection({
         {tournament ? (
           <TournamentCard tournament={tournament} availability={availability} />
         ) : (
-          <UpcomingCard playerPath={playerPath} />
+          <UpcomingCard areaPath={areaPath} />
         )}
         {others.length > 0 && (
           <div className={styles.others}>
@@ -224,7 +224,7 @@ function TournamentCard({ tournament, availability }: { tournament: Tournament; 
 }
 
 /** Sin torneos publicados: se anuncia la convocatoria sin inventar fechas, sede ni precios. */
-function UpcomingCard({ playerPath }: { playerPath: string }) {
+function UpcomingCard({ areaPath }: { areaPath: string }) {
   return (
     <article className={styles.event}>
       <BrandArt />
@@ -240,7 +240,7 @@ function UpcomingCard({ playerPath }: { playerPath: string }) {
           fechas, premios y condiciones de inscripción.
         </p>
         <div className={styles.eventActions}>
-          <Link href={playerPath} className={cn(styles.btn, styles.navy)}>
+          <Link href={areaPath} className={cn(styles.btn, styles.navy)}>
             Consultar plataforma
           </Link>
         </div>

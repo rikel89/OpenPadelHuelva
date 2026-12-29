@@ -9,6 +9,7 @@ import { LandingHeader } from "@/components/landing/landing-header";
 import { INITIAL_CATEGORIES, TournamentSection } from "@/components/landing/tournament-section";
 import styles from "@/components/landing/landing.module.css";
 import { cn } from "@/lib/utils";
+import { areaOf } from "@/modules/auth/area";
 import { getSessionUser } from "@/modules/auth/session";
 import { getAvailability, getTournamentBySlug, listPublicTournaments } from "@/modules/tournaments/queries";
 import { gendersText } from "@/modules/tournaments/showcase";
@@ -39,16 +40,17 @@ export default async function LandingPage() {
     ? await Promise.all([getTournamentBySlug(next.slug), getAvailability(next.id)])
     : [null, new Map()];
 
-  const playerPath = user ? "/mi" : "/acceso";
+  const { href: areaPath, label } = areaOf(user);
+  const areaLabel = areaPath === "/admin" ? label : "Área de jugador";
   const published = tournament?.tournament_categories.map(({ categories }) => categories) ?? [];
   const categories = published.length > 0 ? published : INITIAL_CATEGORIES;
 
   return (
     <div className={cn(styles.landing, landingFont.variable)}>
-      <LandingHeader playerPath={playerPath} isAdmin={user?.isAdmin ?? false} />
+      <LandingHeader areaPath={areaPath} areaLabel={areaLabel} showAdmin={!!user?.isAdmin && areaPath !== "/admin"} />
       <main id="contenido">
         <div id="inicio">
-          <Hero playerPath={playerPath} />
+          <Hero areaPath={areaPath} />
         </div>
         <FactsStrip
           categories={categories.length}
@@ -58,12 +60,12 @@ export default async function LandingPage() {
           tournament={tournament}
           availability={availability}
           others={others}
-          playerPath={playerPath}
+          areaPath={areaPath}
         />
         <CompetitionSection />
-        <AppSection playerPath={playerPath} />
+        <AppSection areaPath={areaPath} />
         <FaqSection />
-        <ClosingCta playerPath={playerPath} />
+        <ClosingCta areaPath={areaPath} areaLabel={areaLabel} />
       </main>
       <LandingFooter />
     </div>

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { CalendarDays, Check, History, LogOut, MapPin } from "lucide-react";
 import { CourtSurface } from "@/components/brand/court-surface";
 import { LiveUpdates } from "@/components/live-updates";
@@ -10,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { formatDate, formatDateRange, formatTime } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import { signOut } from "@/modules/auth/actions";
+import { isOnlyAdmin } from "@/modules/auth/area";
 import { requireUser } from "@/modules/auth/session";
 import { liveUpdates } from "@/modules/competition/live";
 import { unbroken } from "@/modules/competition/view";
@@ -27,6 +29,7 @@ export const metadata: Metadata = { title: "Mi competición" };
 
 export default async function PlayerPage() {
   const user = await requireUser("/mi");
+  if (isOnlyAdmin(user)) redirect("/admin");
   const player = await getMyPlayer(user.id);
   const all = player ? await getMyRegistrations(player.player_id) : [];
   // Los torneos terminados se consultan en el historial.

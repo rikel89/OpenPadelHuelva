@@ -9,7 +9,7 @@ const FEATURES = [
   { title: "Tu competición", text: "Cuadros y trayectoria individual." },
 ];
 
-export function AppSection({ playerPath }: { playerPath: string }) {
+export function AppSection({ areaPath }: { areaPath: string }) {
   return (
     <section id="app" className={cn(styles.section, styles.appSection)}>
       <div className={styles.wrap}>
@@ -46,7 +46,7 @@ export function AppSection({ playerPath }: { playerPath: string }) {
                 </li>
               ))}
             </ul>
-            <Link href={playerPath} className={cn(styles.btn, styles.lime)}>
+            <Link href={areaPath} className={cn(styles.btn, styles.lime)}>
               Ver plataforma
             </Link>
           </div>
