@@ -84,7 +84,7 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
         {stats.map((stat) => (
           <div key={stat.label} className="flex flex-col-reverse justify-end bg-card p-4 last:col-span-2 lg:last:col-span-1">
             <dt className="text-sm text-muted-foreground">{stat.label}</dt>
-            <dd className="title text-4xl tabular-nums">{stat.value}</dd>
+            <dd className="title text-4xl tabular-nums max-[360px]:text-3xl">{stat.value}</dd>
           </div>
         ))}
       </dl>
@@ -192,7 +192,7 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
                     <span className="block max-sm:mt-1.5 max-sm:border-t max-sm:pt-1.5">{unbroken(match.pairB)}</span>
                     <Link
                       href={`/admin/cuadros?torneo=${selected.slug}&categoria=${match.categorySlug}&partido=${match.id}#resultado`}
-                      aria-label={`Anotar el resultado de ${match.pairA} contra ${match.pairB}`}
+                      aria-label={`Anotar resultado de ${match.pairA} contra ${match.pairB}`}
                       className="mt-1 block w-fit text-xs text-blue underline underline-offset-4"
                     >
                       Anotar resultado

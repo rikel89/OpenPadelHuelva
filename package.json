@@ -10,6 +10,7 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run --project unit",
     "test:db": "vitest run --project db",
+    "test:e2e": "playwright test",
     "db:start": "supabase start",
     "db:reset": "supabase db reset",
     "db:demo": "node --experimental-strip-types --no-warnings supabase/demo/load.mts",
@@ -40,6 +41,8 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.63.0",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^22",
     "@types/pdfkit": "^0.17.7",
@@ -49,6 +52,7 @@
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
     "pg": "^8.23.1",
+    "playwright-core": "^1.63.0",
     "supabase": "^3.8.0",
     "tailwindcss": "4.3.3",
     "typescript": "^5",

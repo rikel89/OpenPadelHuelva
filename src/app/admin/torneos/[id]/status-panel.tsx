@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useId, useState, useTransition } from "react";
+import { useKeepFocus } from "@/components/form/use-keep-focus";
 import { Button } from "@/components/ui/button";
 import { changeTournamentStatus, deleteDraftTournament } from "@/modules/tournaments/actions";
 import type { FormState } from "@/modules/tournaments/form-state";
@@ -26,6 +27,8 @@ export function StatusPanel({
   const [pending, startTransition] = useTransition();
   const [confirming, setConfirming] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const question = useId();
+  const box = useKeepFocus<HTMLDivElement>([confirming, status, pending].join());
 
   const options: Option[] = changes.map(({ to, ...change }) => ({
     ...change,
@@ -52,14 +55,14 @@ export function StatusPanel({
   }
 
   return (
-    <div>
+    <div ref={box}>
       <ul className="divide-y rounded-lg border bg-card">
         {options.map((option, index) => (
           <li
             key={option.key}
             className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between sm:gap-6"
           >
-            <p className="max-w-prose text-sm">
+            <p id={`${question}${option.key}`} className="max-w-prose text-sm">
               {confirming === option.key && <strong className="block">¿Seguro?</strong>}
               {option.effect}
             </p>
@@ -68,7 +71,7 @@ export function StatusPanel({
                 <Button type="button" variant="outline" onClick={() => setConfirming(null)}>
                   No
                 </Button>
-                <Button type="button" variant="secondary" autoFocus onClick={() => apply(option)}>
+                <Button type="button" variant="secondary" autoFocus aria-describedby={`${question}${option.key}`} onClick={() => apply(option)}>
                   Sí, {option.label.toLowerCase()}
                 </Button>
               </div>

@@ -69,7 +69,7 @@ export function CategoryPlaces({
                 <Button asChild variant="outline">
                   <Link
                     href={`${tournamentPath}/cuadros?categoria=${category.categories.slug}`}
-                    aria-label={`Ver el cuadro de ${category.categories.name}`}
+                    aria-label={`Ver cuadro de ${category.categories.name}`}
                   >
                     Ver cuadro
                   </Link>

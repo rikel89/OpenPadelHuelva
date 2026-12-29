@@ -42,8 +42,8 @@ export default async function PlayerPage() {
         hidden
       />
       <CourtSurface line={false}>
-        <div className="mx-auto flex max-w-3xl items-end justify-between gap-4 px-4 pb-16 pt-10 md:px-6">
-          <div>
+        <div className="mx-auto flex max-w-3xl items-end justify-between gap-4 px-4 pb-16 pt-10 max-[360px]:gap-0 md:px-6">
+          <div className="min-w-0">
             <h1 className="headline text-6xl md:text-7xl">Mi competición</h1>
             <p className="mt-3 text-white/85">{player ? `Hola, ${player.first_name}` : user.email}</p>
             {(user.isAdmin || all.length > 0) && (
@@ -65,7 +65,7 @@ export default async function PlayerPage() {
             )}
           </div>
           <form action={signOut}>
-            <Button type="submit" variant="ghost-dark" className="max-sm:px-3" aria-label="Cerrar sesión">
+            <Button type="submit" variant="ghost-dark" className="max-sm:-mr-3 max-sm:px-3" aria-label="Cerrar sesión">
               <LogOut aria-hidden />
               <span className="max-sm:hidden">Cerrar sesión</span>
             </Button>

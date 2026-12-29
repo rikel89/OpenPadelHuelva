@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useId, useState, useTransition } from "react";
+import { useKeepFocus } from "@/components/form/use-keep-focus";
 import { Button } from "@/components/ui/button";
 import type { FormState } from "@/modules/tournaments/form-state";
 
@@ -18,6 +19,9 @@ export function ConfirmButton({
   const [error, setError] = useState<string>();
   const [pending, startTransition] = useTransition();
 
+  const questionId = useId();
+  const box = useKeepFocus<HTMLDivElement>([confirming, pending].join());
+
   function run() {
     setConfirming(false);
     setError(undefined);
@@ -28,14 +32,14 @@ export function ConfirmButton({
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-3 text-sm">
+    <div ref={box} className="flex flex-wrap items-center gap-3 text-sm">
       {confirming ? (
         <>
-          <p className="max-w-prose">{question}</p>
+          <p id={questionId} className="max-w-prose">{question}</p>
           <Button type="button" variant="outline" onClick={() => setConfirming(false)}>
             No
           </Button>
-          <Button type="button" variant="secondary" autoFocus onClick={run}>
+          <Button type="button" variant="secondary" autoFocus aria-describedby={questionId} onClick={run}>
             Sí, {label.toLowerCase()}
           </Button>
         </>

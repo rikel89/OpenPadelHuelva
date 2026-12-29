@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useId, useState, useTransition } from "react";
+import { useKeepFocus } from "@/components/form/use-keep-focus";
 import { Button } from "@/components/ui/button";
 import { createDraw, discardDraft, publishDraw } from "@/modules/competition/actions";
 import type { FormState } from "@/modules/tournaments/form-state";
@@ -25,6 +26,8 @@ export function DrawActions({
   const [pending, startTransition] = useTransition();
   const [confirming, setConfirming] = useState<Action | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const question = useId();
+  const box = useKeepFocus<HTMLDivElement>([confirming?.key, draftId, published, pending].join());
 
   const draw = () => createDraw(categoryId);
   const actions: Action[] = draftId
@@ -71,17 +74,17 @@ export function DrawActions({
   }
 
   return (
-    <div>
+    <div ref={box}>
       {confirming ? (
         <div className="flex flex-wrap items-center gap-3 rounded-lg border bg-card p-4">
-          <p className="mr-auto max-w-prose text-sm">
+          <p id={question} className="mr-auto max-w-prose text-sm">
             <strong className="block">¿Seguro?</strong>
             {confirming.confirm}
           </p>
           <Button type="button" variant="outline" onClick={() => setConfirming(null)}>
             No
           </Button>
-          <Button type="button" variant="secondary" autoFocus onClick={() => apply(confirming)}>
+          <Button type="button" variant="secondary" autoFocus aria-describedby={question} onClick={() => apply(confirming)}>
             Sí, {confirming.label.toLowerCase()}
           </Button>
         </div>

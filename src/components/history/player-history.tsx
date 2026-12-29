@@ -35,7 +35,7 @@ export function PlayerHistoryView({ history, basePath = "/jugadores" }: { histor
   ];
 
   return (
-    <div className="grid gap-10">
+    <div className="grid grid-cols-1 gap-10">
       <div>
         <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border sm:grid-cols-5">
           {stats.map(({ label, value, note }) => (

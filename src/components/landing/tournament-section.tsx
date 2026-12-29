@@ -112,20 +112,19 @@ function TournamentCard({ tournament, availability }: { tournament: Tournament; 
   // Cuando ya no se inscribe nadie, cada categoría lleva a su cuadro en vez de enseñar plazas y precio.
   const showsPlaces = isOpen || stage === "not_open_yet";
   const categoryLink = (category: Tournament["tournament_categories"][number], available: number) => {
-    const { slug, name } = category.categories;
+    const { slug } = category.categories;
     const price = formatCents(category.price_cents);
     if (showsPlaces) {
       const details = `${price} · ${placesText(available, category.is_open)}`;
       const canJoin = isOpen && category.is_open && available > 0;
       const href = canJoin ? `${path}/inscripcion?categoria=${category.id}` : null;
-      return { details, canJoin, href, label: `Inscribirse en ${name}: ${details}` };
+      return { details, canJoin, href };
     }
     const hasDraw = category.draws.some(({ status }) => status === "published");
     return {
       details: hasDraw ? "Ver cuadro" : "Sorteo pendiente",
       canJoin: false,
       href: hasDraw ? `${path}/cuadros?categoria=${slug}` : null,
-      label: `Ver el cuadro de ${name}`,
     };
   };
   const categories = tournament.tournament_categories
@@ -199,8 +198,8 @@ function TournamentCard({ tournament, availability }: { tournament: Tournament; 
                           <Link
                             href={category.href}
                             className={styles.chip}
-                            aria-label={category.label}
                           >
+                            {category.canJoin && <span className="sr-only">Inscribirse en </span>}
                             {category.shortName} <small>{category.details}</small>
                           </Link>
                         ) : (

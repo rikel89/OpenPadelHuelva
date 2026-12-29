@@ -109,7 +109,7 @@ function Connectors({ side, index, joins, incoming }: { side: Side; index: numbe
 function Column({ title, tone, children }: { title: string; tone: string; children: React.ReactNode }) {
   return (
     <div className="flex flex-col">
-      <h4 className={cn("title px-2 py-1.5 text-center text-lg", tone)}>{title}</h4>
+      <h3 className={cn("title px-2 py-1.5 text-center text-lg", tone)}>{title}</h3>
       <ol className="flex flex-1 flex-col py-3">{children}</ol>
     </div>
   );

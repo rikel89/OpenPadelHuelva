@@ -12,7 +12,7 @@ export async function SiteHeader() {
   const user = await getSessionUser();
   return (
     <header className="on-dark bg-navy pt-[env(safe-area-inset-top)] text-white">
-      <div className="mx-auto flex h-18 max-w-6xl items-center justify-between gap-4 px-4 md:px-6">
+      <div className="mx-auto flex h-18 max-w-6xl items-center justify-between gap-4 px-4 max-[340px]:gap-2 max-[340px]:px-3 md:px-6">
         <Link href="/" aria-label="Open Pádel Huelva, inicio">
           <Logo />
         </Link>
@@ -31,7 +31,7 @@ export async function SiteHeader() {
         </nav>
         <Button asChild variant="ghost-dark" className="px-3 max-[380px]:px-1">
           <Link href={user ? "/mi" : "/acceso"}>
-            <UserRound aria-hidden />
+            <UserRound aria-hidden className="max-[340px]:hidden" />
             {user ? "Mi competición" : "Entrar"}
           </Link>
         </Button>

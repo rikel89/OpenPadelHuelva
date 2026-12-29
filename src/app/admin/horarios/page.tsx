@@ -310,7 +310,7 @@ function CourtGrid({
   );
   if (items.some(({ courtId }) => !courtId || !known.has(courtId))) columns.unshift({ id: null, name: "Sin pista" });
   return (
-    <div className="overflow-x-auto rounded-lg border bg-card">
+    <div role="region" aria-label="Ocupación de las pistas" tabIndex={0} className="overflow-x-auto rounded-lg border bg-card">
       <table className="w-full table-fixed text-left text-sm" style={{ minWidth: `${columns.length * 13 + 5}rem` }}>
         <thead className="bg-muted">
           <tr>

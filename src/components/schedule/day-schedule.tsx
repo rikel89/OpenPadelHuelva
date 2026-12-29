@@ -38,7 +38,7 @@ export function DaySchedule({ items, conflicts }: { items: ScheduleItem[]; confl
     <ol className="grid gap-6">
       {hours.map((hour) => (
         <li key={hour} className="grid gap-2 sm:grid-cols-[5rem_1fr] sm:gap-4">
-          <h3 className="title text-3xl tabular-nums sm:pt-2">{hour}</h3>
+          <h2 className="title text-3xl tabular-nums sm:pt-2">{hour}</h2>
           <ul className="divide-y overflow-hidden rounded-lg border bg-card">
             {items
               .filter(({ at }) => formatTime(at!) === hour)

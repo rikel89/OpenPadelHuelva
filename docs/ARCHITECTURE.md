@@ -10,6 +10,7 @@ src/
   lib/            Supabase, entorno, fechas, dinero
 assets/fonts/     Tipografías de los PDF, recortadas a los caracteres latinos (licencia OFL)
 supabase/         Migraciones, datos de demostración, plantilla de correo y pruebas SQL
+e2e/              Recorridos completos en navegador y accesibilidad (Playwright)
 ```
 
 ## Principios

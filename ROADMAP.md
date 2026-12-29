@@ -53,7 +53,7 @@
 - [x] Listado público de parejas de cada torneo
 - [x] Rendimiento medido con cinco años de torneos, y lecturas lentas corregidas
 - [x] Copia de seguridad y recuperación, ensayadas en local
-- [ ] Pruebas de extremo a extremo y accesibilidad
+- [x] Pruebas de extremo a extremo y revisión automática de accesibilidad
 - [ ] Copias automáticas del proyecto real, supervisión y despliegue
 
 ## Versiones futuras

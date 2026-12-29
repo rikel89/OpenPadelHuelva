@@ -30,6 +30,7 @@ La web queda en http://127.0.0.1:3000. El acceso es por enlace: escribe uno de e
 | --- | --- |
 | `npm test` | Pruebas de reglas, sin base de datos |
 | `npm run test:db` | Pruebas de integridad y permisos contra Supabase local |
+| `npm run test:e2e` | Recorridos completos en navegador, con accesibilidad (ver abajo) |
 | `npm run lint` / `npm run typecheck` | Análisis estático y tipos |
 | `npm run db:reset` | Recrea la base local con los datos de demostración |
 | `npm run db:demo` | Añade los datos para enseñar la aplicación (ver abajo) |
@@ -43,6 +44,12 @@ La web queda en http://127.0.0.1:3000. El acceso es por enlace: escribe uno de e
 `npm run db:demo` añade a la base local tres torneos ficticios, sin borrar lo que ya haya: el Open de Invierno a medias, el Open Costa de la Luz con la inscripción abierta y el Torneo de Otoño terminado. El primero termina hoy; para otro día, `npm run db:demo -- 2026-12-30`.
 
 Al repetirlo, esos tres torneos vuelven al punto de partida y se pierde lo que se haya hecho en ellos. La 2ª masculina del Open de Invierno queda sin sortear, para hacerlo en directo, y `jugador@openpadel.test` tiene una final pendiente.
+
+## Recorridos en navegador
+
+`npm run test:e2e` prueba la aplicación como la usarían un jugador y la organización, en ordenador y en móvil, y revisa en cada pantalla la accesibilidad (WCAG 2.2 AA). Necesita la base local con `npm run db:demo`. La primera vez hay que instalar el navegador con `npx playwright install chromium`.
+
+Crea torneos, clubes y jugadores ficticios que se quedan en la base local. No lo uses en una base preparada para una demostración; para limpiarla, `npm run db:reset`. Se niega a funcionar con una base que no sea local.
 
 ## Avisos por correo
 

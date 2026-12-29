@@ -49,10 +49,10 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         </nav>
         <Link
           href="/"
-          className="flex h-11 items-center gap-3 rounded-lg px-3 text-white/85 hover:bg-white/10 max-md:ml-auto max-md:text-sm md:mb-3 [&_svg]:size-5"
+          className="flex h-11 items-center gap-3 rounded-lg px-3 text-white/85 hover:bg-white/10 max-md:ml-auto max-md:text-sm max-[360px]:gap-2 max-[360px]:px-1 md:mb-3 [&_svg]:size-5"
         >
           <ExternalLink aria-hidden />
-          Ver la web
+          <span className="max-[360px]:sr-only">Ver la web</span>
         </Link>
         <form action={signOut} className="flex items-center gap-2 md:border-t md:border-white/20 md:pt-4">
           <span className="hidden min-w-0 flex-1 truncate px-3 text-sm text-white/85 md:block">
