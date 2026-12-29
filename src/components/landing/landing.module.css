@@ -380,6 +380,12 @@
   object-fit: cover;
 }
 
+/* El cartel se ve entero: lo que sobre a los lados queda en azul. */
+.eventPoster img {
+  max-height: 620px;
+  object-fit: contain;
+}
+
 .eventBody {
   align-self: center;
   min-width: 0;
@@ -1384,6 +1390,12 @@ a.chip small {
   .eventArt {
     height: 205px;
     min-height: 0;
+  }
+  .eventPoster {
+    height: auto;
+  }
+  .eventPoster img {
+    height: auto;
   }
   .eventBody,
   .eventFormats {

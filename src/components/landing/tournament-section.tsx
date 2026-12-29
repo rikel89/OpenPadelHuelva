@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { placesText } from "@/components/category-places";
+import { TournamentPoster } from "@/components/tournament-poster";
 import { formatDateRange } from "@/lib/dates";
 import { formatCents } from "@/lib/money";
 import { cn } from "@/lib/utils";
@@ -120,7 +121,17 @@ function TournamentCard({ tournament, availability }: { tournament: Tournament; 
 
   return (
     <article className={styles.event}>
-      <BrandArt />
+      {tournament.poster ? (
+        <div className={cn(styles.eventArt, styles.eventPoster)}>
+          <TournamentPoster
+            poster={tournament.poster}
+            name={tournament.name}
+            sizes="(max-width: 700px) 100vw, 420px"
+          />
+        </div>
+      ) : (
+        <BrandArt />
+      )}
       <div className={styles.eventBody}>
         <div className={styles.tag}>{stageText(tournament, now)}</div>
         <h3>{tournament.name}</h3>
