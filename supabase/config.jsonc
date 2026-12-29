@@ -285,11 +285,11 @@
       // Misma plantilla para el primer acceso (confirmation) y los siguientes (magic_link).
       "template": {
         "magic_link": {
-          "subject": "Tu acceso a Open Pádel Tour",
+          "subject": "Tu acceso a Open Pádel Huelva",
           "content_path": "./supabase/templates/acceso.html"
         },
         "confirmation": {
-          "subject": "Tu acceso a Open Pádel Tour",
+          "subject": "Tu acceso a Open Pádel Huelva",
           "content_path": "./supabase/templates/acceso.html"
         }
       },

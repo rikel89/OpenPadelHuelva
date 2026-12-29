@@ -1,6 +1,6 @@
-# Open Pádel Tour
+# Open Pádel Huelva
 
-Plataforma de gestión de torneos de pádel de Open Pádel Huelva: web pública, inscripción por parejas, área del jugador y administración.
+Plataforma de gestión de torneos de pádel: web pública, inscripción por parejas, área del jugador y administración.
 
 - [Arquitectura y modelo de datos](docs/ARCHITECTURE.md)
 - [Decisiones pendientes](PENDING_DECISIONS.md)

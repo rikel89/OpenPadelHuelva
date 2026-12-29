@@ -13,7 +13,7 @@ export async function SiteHeader() {
   return (
     <header className="on-dark bg-navy pt-[env(safe-area-inset-top)] text-white">
       <div className="mx-auto flex h-18 max-w-6xl items-center justify-between gap-4 px-4 md:px-6">
-        <Link href="/" aria-label="Open Pádel Tour, inicio">
+        <Link href="/" aria-label="Open Pádel Huelva, inicio">
           <Logo />
         </Link>
         <nav aria-label="Principal" className="hidden items-center gap-8 md:flex">

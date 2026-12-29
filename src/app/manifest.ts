@@ -3,8 +3,8 @@ import type { MetadataRoute } from "next";
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
-    name: "Open Pádel Tour",
-    short_name: "Pádel Tour",
+    name: "Open Pádel Huelva",
+    short_name: "Pádel Huelva",
     description: "Torneos de pádel de Open Pádel Huelva",
     lang: "es",
     start_url: "/",
