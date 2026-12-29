@@ -78,12 +78,18 @@ Las sesiones abiertas no se copian: tras recuperar, cada persona vuelve a entrar
 
 `npm run db:demo` y `npm run perf:load -- --llenar` llenan la base local con 61 torneos y unos 3.000 jugadores ficticios. Con la aplicación compilada y en marcha (`npm run build` y `npm start`), `npm run perf:measure` mide las páginas. Para quitar esos datos hay que recrear la base con `npm run db:reset`, que borra todo lo local.
 
+## Web de pruebas
+
+https://open-padel-huelva.vercel.app se actualiza sola con cada cambio en `main`. Usa el proyecto de Supabase `open-padel-huelva-ue`, en París. Las migraciones nuevas no se aplican solas: hay que ejecutarlas en ese proyecto antes de subir el código que las necesita.
+
+`TEST_SITE=1` muestra en todas las páginas que es de pruebas y pide a los buscadores que no la incluyan. Al abrir inscripciones reales, quita esa variable en Vercel y vuelve a desplegar.
+
 ## Conectar un proyecto real de Supabase
 
 1. `npx supabase link` y `npx supabase db push`. Los datos de demostración no se suben.
 2. En Authentication, URL Configuration: pon la URL de la web y añade `https://tu-dominio/**` a las redirecciones.
-3. En Authentication, Email Templates: copia `supabase/templates/acceso.html` en **Magic Link** y en **Confirm signup**.
-4. Configura un servidor SMTP propio (Resend). El de Supabase solo sirve para pruebas.
+3. Configura un servidor SMTP propio (Resend). El de Supabase solo sirve para pruebas: escribe únicamente a los miembros de la organización de Supabase y envía muy pocos correos por hora.
+4. En Authentication, Email Templates: copia `supabase/templates/acceso.html` en **Magic Link** y en **Confirm signup**. El plan gratuito no lo permite sin SMTP propio. Hasta entonces se usa el correo de Supabase, y el enlace solo vale en el navegador desde el que se pidió.
 5. Define en Vercel las variables de `.env.example`.
    Para los avisos a los jugadores: `RESEND_API_KEY` (basta con permiso de envío), `EMAIL_FROM`, `CONTACT_PHONES` y, si quieres recibir las respuestas, `EMAIL_REPLY_TO`.
 6. Entra una vez con el correo de la primera persona administradora y ejecuta en el editor SQL:
