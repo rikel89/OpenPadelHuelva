@@ -21,6 +21,10 @@ const registrationSchema = z.object({
   price_cents: z.number(),
   partner: z.string(),
 });
+const confirmationSchema = registrationSchema.extend({
+  /** Quien inscribió a esta persona y aceptó por ella. Null si se inscribió por sí misma. */
+  registered_by: z.string().nullish(),
+});
 const matchSchema = z.object({
   bracket: z.enum(["main", "consolation"]),
   round: z.number(),
@@ -52,7 +56,7 @@ type Content = {
   facts: [label: string, value: string][];
   action: { label: string; path: string };
   /** Aclaraciones en letra pequeña. */
-  notes: string[];
+  notes: (string | { text: string; path: string })[];
 };
 
 /**
@@ -96,12 +100,17 @@ function matchFacts(match: z.infer<typeof matchSchema>): Content["facts"] {
 function compose(kind: EmailKind, payload: unknown): Content {
   switch (kind) {
     case "registration_confirmed": {
-      const data = registrationSchema.parse(payload);
+      const data = confirmationSchema.parse(payload);
       return {
         subject: `Inscripción confirmada: ${data.tournament.name}`,
         title: "Tenéis plaza",
         paragraphs: [
           `Tu inscripción con ${cleanName(data.partner)} en ${data.tournament.name} está confirmada.`,
+          ...(data.registered_by
+            ? [
+                `Te ha inscrito ${cleanName(data.registered_by)}, que nos ha dado tu nombre, correo, teléfono y fecha de nacimiento y ha aceptado las condiciones por los dos.`,
+              ]
+            : []),
           "Te avisaremos por correo cuando se publique el cuadro y cada vez que tengas un partido con hora.",
         ],
         facts: [
@@ -113,7 +122,11 @@ function compose(kind: EmailKind, payload: unknown): Content {
           ["Referencia", data.reference],
         ],
         action: MY_AREA,
-        notes: [SIGN_IN, "Si no sabías nada de esta inscripción o no puedes jugar, avisa a la organización."],
+        notes: [
+          SIGN_IN,
+          "Si no sabías nada de esta inscripción o no puedes jugar, avisa a la organización.",
+          { text: "Cómo tratamos tus datos", path: "/privacidad" },
+        ],
       };
     }
     case "registration_cancelled": {
@@ -260,7 +273,8 @@ export function renderEmail(
   siteUrl: string,
 ) {
   const { subject, title, paragraphs, facts, action, notes } = compose(kind, payload);
-  const url = new URL(action.path, siteUrl).toString();
+  const absolute = (path: string) => new URL(path, siteUrl).toString();
+  const url = absolute(action.path);
   const greeting = `Hola, ${cleanName(firstName)}:`;
 
   const text = [
@@ -269,11 +283,15 @@ export function renderEmail(
     ...paragraphs,
     ...(facts.length > 0 ? [facts.map(([label, value]) => `${label}: ${value}`).join("\n")] : []),
     `${action.label}: ${url}`,
-    ...notes,
+    ...notes.map((note) => (typeof note === "string" ? note : `${note.text}: ${absolute(note.path)}`)),
     "Open Pádel Huelva",
   ].join("\n\n");
 
   const paragraph = (content: string) => `<p style="margin:0 0 16px">${escapeHtml(content)}</p>`;
+  const noteHtml = (note: Content["notes"][number]) =>
+    typeof note === "string"
+      ? escapeHtml(note)
+      : `<a href="${escapeHtml(absolute(note.path))}" style="color:#003D91">${escapeHtml(note.text)}</a>`;
   const rows = facts
     .map(
       ([label, value]) =>
@@ -295,7 +313,7 @@ export function renderEmail(
                 ${[greeting, ...paragraphs].map(paragraph).join("\n                ")}
                 ${rows && `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 24px;border-bottom:1px solid #DCE3EC">${rows}</table>`}
                 <p style="margin:0 0 24px"><a href="${escapeHtml(url)}" style="display:inline-block;background:#CCFF00;color:#06172E;padding:14px 24px;font-weight:700;text-decoration:none;border-radius:8px">${escapeHtml(action.label)}</a></p>
-                ${notes.map((note) => `<p style="margin:0 0 8px;font-size:14px;color:#4A5B73">${escapeHtml(note)}</p>`).join("\n                ")}
+                ${notes.map((note) => `<p style="margin:0 0 8px;font-size:14px;color:#4A5B73">${noteHtml(note)}</p>`).join("\n                ")}
               </td>
             </tr>
           </table>

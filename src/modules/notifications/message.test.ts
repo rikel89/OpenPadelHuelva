@@ -30,6 +30,17 @@ describe("correos", () => {
     expect(render("registration_confirmed", { ...registration, price_cents: 0 }).text).not.toContain("Pago");
   });
 
+  it("a quien inscribió su pareja le dice quién ha sido y de dónde salen sus datos", () => {
+    const partner = render("registration_confirmed", { ...registration, registered_by: "David M." });
+    expect(partner.text).toContain("Te ha inscrito David M.");
+    const self = render("registration_confirmed", { ...registration, registered_by: null });
+    expect(self.text).not.toContain("Te ha inscrito");
+    for (const { text, html } of [partner, self]) {
+      expect(text).toContain("https://ejemplo.test/privacidad");
+      expect(html).toContain('href="https://ejemplo.test/privacidad"');
+    }
+  });
+
   it("el cuadro lleva el primer partido, en hora de Madrid", () => {
     const { text } = render("draw_published", {
       ...registration, category_slug: "quinta-masculina", match, replaces: false,

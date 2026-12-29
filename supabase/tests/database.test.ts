@@ -1035,6 +1035,18 @@ describe("inscripción de parejas", () => {
     ]);
   });
 
+  it("la confirmación dice quién le inscribió solo a quien no aceptó en persona", async () => {
+    const token = await submit(await category(PRIMAVERA), [person(), person({ display_name: "Eva E." })]);
+    await db.query("set constraints all immediate");
+    const { rows } = await db.query(
+      `select e.payload ->> 'registered_by' as by, rp.slot from public.email_messages e
+         join public.registration_players rp on rp.registration_id = e.registration_id and rp.player_id = e.player_id
+        where e.registration_id = $1 order by rp.slot`,
+      [(await byToken(token)).id],
+    );
+    expect(rows).toEqual([{ by: null, slot: 1 }, { by: "Ana P.", slot: 2 }]);
+  });
+
   it("repetir la misma petición devuelve la misma inscripción; con otros datos, se rechaza", async () => {
     const tc = await category(PRIMAVERA);
     const pair = [person(), person()];

@@ -109,7 +109,7 @@ Al guardar un resultado, un horario o publicar un cuadro, un trigger de `2026122
 - **Sin repeticiones.** Cada aviso de partido guarda la hora y la pista que comunica. Al cambiar un partido se comparan con lo último que se dijo a cada jugador, y solo se avisa de la diferencia. Los de una hora ya pasada no se envían, ni los de cuadros en borrador.
 - **Envío.** `modules/notifications/dispatch.ts` vacía la cola después de responder a quien hizo el cambio. Un fallo pasajero se reintenta hasta seis veces, cada vez más tarde, en el siguiente envío. El identificador del aviso evita que Resend lo mande dos veces.
 - **Local.** Si Supabase está en el propio ordenador, `transport.ts` usa siempre su buzón de pruebas, aunque haya clave de Resend.
-- **Privacidad.** El contenido solo lleva los nombres públicos, y la dirección se lee al enviar. Los nombres se limpian para que nadie cuele un enlace al inscribir a otra persona.
+- **Privacidad.** La confirmación dice al compañero quién lo ha inscrito y qué datos ha dado, y enlaza a `/privacidad`. El contenido solo lleva los nombres públicos, y la dirección se lee al enviar. Los nombres se limpian para que nadie cuele un enlace al inscribir a otra persona.
 
 ## Diseño
 
