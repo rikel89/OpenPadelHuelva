@@ -26,8 +26,9 @@ export async function listDrawCategories(tournamentId: string) {
 
 export type DrawCategory = Awaited<ReturnType<typeof listDrawCategories>>[number];
 
-/** Cuadro completo con el estado de cada partido, o null si no existe o no se puede ver. */
-export async function getDraw(drawId: string) {
+/** Cuadros completos con el estado de cada partido. Los que no existen o no se pueden ver no salen. */
+export async function getDraws(drawIds: string[]) {
+  if (drawIds.length === 0) return [];
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("draws")
@@ -39,28 +40,32 @@ export async function getDraw(drawId: string) {
          outcome, loser_continues, winner_to_match_id, winner_to_slot, loser_to_match_id, loser_to_slot,
          scheduled_at, court_id, courts (name), match_sets (set_number, games_a, games_b))`,
     )
-    .eq("id", drawId)
-    .maybeSingle();
+    .in("id", drawIds);
   if (error) throw new Error("No se ha podido cargar el cuadro", { cause: error });
-  if (!data) return null;
 
-  const { matches, draw_entries, ...draw } = data;
-  const { nodes, results } = fromRows(matches);
-  return {
-    ...draw,
-    nodes,
-    results,
-    states: resolveBracket(nodes, results),
-    entries: draw_entries
-      .map((entry) => ({ registrationId: entry.registration_id, position: entry.position }))
-      .sort((a, b) => a.position - b.position),
-    schedule: new Map(
-      matches.map((match) => [match.id, { at: match.scheduled_at, courtId: match.court_id, court: match.courts?.name ?? null }]),
-    ),
-  };
+  return data.map(({ matches, draw_entries, ...draw }) => {
+    const { nodes, results } = fromRows(matches);
+    return {
+      ...draw,
+      nodes,
+      results,
+      states: resolveBracket(nodes, results),
+      entries: draw_entries
+        .map((entry) => ({ registrationId: entry.registration_id, position: entry.position }))
+        .sort((a, b) => a.position - b.position),
+      schedule: new Map(
+        matches.map((match) => [match.id, { at: match.scheduled_at, courtId: match.court_id, court: match.courts?.name ?? null }]),
+      ),
+    };
+  });
 }
 
-export type Draw = NonNullable<Awaited<ReturnType<typeof getDraw>>>;
+export type Draw = Awaited<ReturnType<typeof getDraws>>[number];
+
+/** Un cuadro, o null si no existe o no se puede ver. */
+export async function getDraw(drawId: string): Promise<Draw | null> {
+  return (await getDraws([drawId]))[0] ?? null;
+}
 
 /** Parejas que entrarían ahora en el sorteo. Solo las lee administración. */
 export async function listConfirmedPairs(tournamentCategoryId: string) {

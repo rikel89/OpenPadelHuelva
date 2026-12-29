@@ -2,10 +2,17 @@ export const TIME_ZONE = "Europe/Madrid";
 
 type DateInput = string | Date;
 
+/** Crear uno cuesta mucho más que usarlo, y un horario da formato a cientos de fechas. */
+const formatters = new Map<string, Intl.DateTimeFormat>();
+
 function parts(value: DateInput, options: Intl.DateTimeFormatOptions, timeZone: string) {
-  const formatted = new Intl.DateTimeFormat("es-ES", { ...options, timeZone }).formatToParts(
-    new Date(value),
-  );
+  const key = JSON.stringify([options, timeZone]);
+  let formatter = formatters.get(key);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat("es-ES", { ...options, timeZone });
+    formatters.set(key, formatter);
+  }
+  const formatted = formatter.formatToParts(new Date(value));
   return Object.fromEntries(formatted.map((part) => [part.type, part.value]));
 }
 

@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { dayOf, daysBetween, localToInstant } from "@/lib/dates";
 import { getVisiblePairs } from "@/modules/tournaments/queries";
 import type { MatchState, SlotState } from "./bracket";
-import { getDraw, listDrawCategories, type Draw, type DrawCategory } from "./queries";
+import { getDraws, listDrawCategories, type Draw, type DrawCategory } from "./queries";
 import { resolveRules } from "./rules";
 import { toBookings, type Booking } from "./schedule";
 import { matchTitle, slotText } from "./view";
@@ -53,21 +53,21 @@ function toItems(category: DrawCategory, draw: Draw, pairs: Map<string, string>)
   });
 }
 
+const courtOrder = new Intl.Collator("es", { numeric: true });
+
 /** Por hora y pista; los que no tienen hora, al final. */
 const byTime = (a: ScheduleItem, b: ScheduleItem) =>
   (a.at ? Date.parse(a.at) : Infinity) - (b.at ? Date.parse(b.at) : Infinity) ||
-  (a.court ?? "\uffff").localeCompare(b.court ?? "\uffff", "es", { numeric: true });
+  courtOrder.compare(a.court ?? "\uffff", b.court ?? "\uffff");
 
 async function loadDraws(tournamentId: string, pick: (category: DrawCategory) => string | null) {
   const [categories, pairs] = await Promise.all([listDrawCategories(tournamentId), getVisiblePairs(tournamentId)]);
-  const draws = await Promise.all(
-    categories.map(async (category) => {
-      const id = pick(category);
-      const draw = id ? await getDraw(id) : null;
-      return draw ? { category, draw } : null;
-    }),
-  );
-  return { categories, pairs, draws: draws.filter((entry) => entry !== null) };
+  const loaded = await getDraws(categories.flatMap((category) => pick(category) ?? []));
+  const draws = categories.flatMap((category) => {
+    const draw = loaded.find(({ id }) => id === pick(category));
+    return draw ? [{ category, draw }] : [];
+  });
+  return { categories, pairs, draws };
 }
 
 /** Partidos con hora de los cuadros publicados. Solo lo que RLS deja ver a quien consulta. */

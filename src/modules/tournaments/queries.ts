@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 
 const SUMMARY =
@@ -16,11 +17,18 @@ export async function listTournaments() {
 }
 
 export async function listPublicTournaments() {
-  const tournaments = await listTournaments();
-  return tournaments.filter(({ status }) => status === "published" || status === "in_progress");
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("tournaments")
+    .select(SUMMARY)
+    .in("status", ["published", "in_progress"])
+    .order("starts_on", { ascending: true });
+  if (error) throw new Error("No se han podido cargar los torneos", { cause: error });
+  return data;
 }
 
-export async function getTournamentBySlug(slug: string) {
+/** `cache` evita repetir la consulta: la piden el título de la página y su contenido. */
+export const getTournamentBySlug = cache(async (slug: string) => {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("tournaments")
@@ -34,7 +42,7 @@ export async function getTournamentBySlug(slug: string) {
     .maybeSingle();
   if (error) throw new Error("No se ha podido cargar el torneo", { cause: error });
   return data;
-}
+});
 
 export async function getAvailability(tournamentId: string) {
   const supabase = await createClient();

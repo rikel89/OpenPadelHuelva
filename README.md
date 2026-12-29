@@ -34,6 +34,8 @@ La web queda en http://127.0.0.1:3000. El acceso es por enlace: escribe uno de e
 | `npm run db:reset` | Recrea la base local con los datos de demostración |
 | `npm run db:demo` | Añade los datos para enseñar la aplicación (ver abajo) |
 | `npx supabase migration up` | Aplica las migraciones nuevas sin borrar los datos locales |
+| `npm run db:backup` / `npm run db:restore` | Copia de seguridad y recuperación (ver abajo) |
+| `npm run perf:load` / `npm run perf:measure` | Mide la aplicación con muchos datos (ver abajo) |
 | `npm run db:types` | Regenera los tipos tras una migración |
 
 ## Datos para una demostración
@@ -49,6 +51,23 @@ En local llegan todos al buzón de pruebas, http://127.0.0.1:54324, y no sale ni
 Se envían al guardar cada cambio. Para que los fallidos se reintenten solos, define `CRON_SECRET` y programa una tarea cada pocos minutos, por ejemplo con Supabase Cron, que llame a `GET /api/avisos` con la cabecera `Authorization: Bearer <CRON_SECRET>`.
 
 El plan gratuito de Resend admite 100 correos al día, y publicar los cuadros de un torneo completo puede superar esa cifra: son dos correos por pareja.
+
+## Copias de seguridad
+
+`npm run db:backup` guarda todos los datos de la base local en un archivo de `copias/`, con los carteles y las cuentas de acceso. Con `-- --remote` copia el proyecto conectado con `npx supabase link`. Necesita Docker.
+
+**El archivo lleva datos personales sin cifrar.** Git lo ignora: no lo subas al repositorio, que es público, y guárdalo en un sitio privado fuera del ordenador. Haz una copia antes de cada torneo, al terminarlo y antes de aplicar migraciones al proyecto real.
+
+Para recuperarla hace falta una base con las tablas creadas y sin datos. Si ya tiene algo, el programa se detiene sin tocar nada.
+
+- **En local.** `npx supabase db reset --no-seed` **borra la base local**. Después, `npm run db:restore -- copias/archivo.sql.gz`.
+- **En Supabase.** Crea un proyecto nuevo, conéctalo y ejecuta `npx supabase db push`. Pon su cadena de conexión (Connect, Session pooler) en la variable `RESTORE_DATABASE_URL` y ejecuta el mismo comando. Después cambia las variables de la web para que use ese proyecto y repite los pasos 2 a 4 del apartado siguiente. Este camino está sin ensayar: hazlo una vez antes de abrir inscripciones reales.
+
+Las sesiones abiertas no se copian: tras recuperar, cada persona vuelve a entrar con su enlace.
+
+## Medir el rendimiento
+
+`npm run db:demo` y `npm run perf:load -- --llenar` llenan la base local con 61 torneos y unos 3.000 jugadores ficticios. Con la aplicación compilada y en marcha (`npm run build` y `npm start`), `npm run perf:measure` mide las páginas. Para quitar esos datos hay que recrear la base con `npm run db:reset`, que borra todo lo local.
 
 ## Conectar un proyecto real de Supabase
 

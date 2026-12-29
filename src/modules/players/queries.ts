@@ -30,10 +30,13 @@ export async function getMyRegistrations(playerId: string) {
     .is("replaced_at", null);
   if (error) throw new Error("No se han podido cargar tus inscripciones", { cause: error });
 
-  const registrations = data
+  return data
     .map((row) => row.registrations)
     .sort((a, b) => b.created_at.localeCompare(a.created_at));
+}
 
+/** Añade el nombre de la pareja y los de sus rivales. Hace una consulta por torneo. */
+export async function withPairs(registrations: Awaited<ReturnType<typeof getMyRegistrations>>) {
   const tournamentIds = [...new Set(registrations.map((r) => r.tournament_categories.tournaments.id))];
   const pairs = new Map(
     (await Promise.all(tournamentIds.map(getVisiblePairs))).flatMap((map) => [...map]),
@@ -45,7 +48,7 @@ export async function getMyRegistrations(playerId: string) {
   }));
 }
 
-export type MyRegistration = Awaited<ReturnType<typeof getMyRegistrations>>[number];
+export type MyRegistration = Awaited<ReturnType<typeof withPairs>>[number];
 
 /** Cuadro publicado de la pareja: su próximo partido y lo que vendría después. Null si no hay. */
 export async function getMyDraw(registrationId: string, pairs: Map<string, string>) {
@@ -107,7 +110,7 @@ export async function getMyTournament(playerId: string, slug: string) {
       id: registration.id,
       categoryId: registration.tournament_categories.id,
       category: registration.tournament_categories.categories,
-      pair: registration.pair,
+      pair: pairs.find(({ id }) => id === registration.id)?.name ?? "Pareja sin nombre visible",
       reference: registration.reference,
       pairs: pairs
         .filter(

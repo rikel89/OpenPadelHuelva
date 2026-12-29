@@ -69,6 +69,7 @@ El cuadro real aportado tiene 8 parejas: quienes pierden en cuartos juegan las s
 ## Puesta en marcha
 
 - Cuentas de la empresa en Supabase, Vercel y Resend, y dominio definitivo.
+- **Copias de seguridad.** El plan gratuito de Supabase no hace copias automáticas. El Pro hace una al día y guarda siete días. ¿Qué plan se contrata, quién guarda las copias manuales y durante cuánto tiempo?
 - **Pago en línea:** aparcado. La integración con Stripe está hecha en la rama `claude/project-thread-mzwm0i`, por si se retoma.
 - Nombre definitivo del producto. La portada dice «Open Pádel Huelva» y el resto de la aplicación «Open Pádel Tour».
 - Fotografía de la portada: es una imagen ilustrativa generada, no una foto de la empresa.

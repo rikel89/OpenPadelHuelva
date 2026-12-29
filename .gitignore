@@ -42,3 +42,6 @@ next-env.d.ts
 
 # plantilla de variables sin valores
 !.env.example
+
+# copias de seguridad: llevan datos personales
+/copias/

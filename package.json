@@ -13,6 +13,10 @@
     "db:start": "supabase start",
     "db:reset": "supabase db reset",
     "db:demo": "node --experimental-strip-types --no-warnings supabase/demo/load.mts",
+    "db:backup": "node --experimental-strip-types --no-warnings supabase/copias/backup.mts",
+    "db:restore": "node --experimental-strip-types --no-warnings supabase/copias/restore.mts",
+    "perf:load": "node --experimental-strip-types --no-warnings supabase/rendimiento/load.mts",
+    "perf:measure": "node --env-file=.env.local --experimental-strip-types --no-warnings supabase/rendimiento/measure.mts",
     "db:types": "supabase gen types typescript --local --schema public > src/lib/supabase/database.types.ts"
   },
   "dependencies": {

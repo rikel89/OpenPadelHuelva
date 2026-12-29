@@ -16,6 +16,7 @@ import {
   getMyDraw,
   getMyPlayer,
   getMyRegistrations,
+  withPairs,
   type MyRegistration,
 } from "@/modules/players/queries";
 
@@ -26,9 +27,10 @@ export default async function PlayerPage() {
   const player = await getMyPlayer(user.id);
   const all = player ? await getMyRegistrations(player.player_id) : [];
   // Los torneos terminados se consultan en el historial.
-  const registrations = all
-    .filter(({ tournament_categories: { tournaments } }) => !["finished", "archived"].includes(tournaments.status))
-    .sort((a, b) => playOrder(a).localeCompare(playOrder(b)));
+  const active = all.filter(
+    ({ tournament_categories: { tournaments } }) => !["finished", "archived"].includes(tournaments.status),
+  );
+  const registrations = (await withPairs(active)).sort((a, b) => playOrder(a).localeCompare(playOrder(b)));
 
   return (
     <>

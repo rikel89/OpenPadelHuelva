@@ -69,6 +69,8 @@ Además: `staff_members` (permisos), `stripe_events` (sin uso, para el pago en l
 - **Sustituciones:** cierran la fila anterior y crean otra. El histórico no se pierde.
 - **Acceso:** enlace por correo que se confirma con un botón. Así un antivirus de correo que visite el enlace no lo gasta.
 - **Permisos:** `proxy.ts` solo desvía a quien no ha entrado. `requireAdmin` valida en cada página y RLS lo repite en la base de datos.
+- **Políticas de lectura:** las de las tablas que crecen comparan con una lista calculada una vez por consulta (`id in (select private.visible_draw_ids())`), no con una función por fila. Con cinco años de torneos, la diferencia era de medio segundo o más por página.
+- **Copias de seguridad:** `supabase/copias` guarda los datos, no las tablas, que salen de las migraciones. Al recuperar, los triggers están desactivados para no repetir avisos.
 - **Escrituras sensibles:** inscripciones, pagos y resultados no se pueden modificar desde la API pública, ni siquiera con cuenta de administración. Pasan por funciones que validan los permisos.
 
 ## Motor de competición

@@ -49,8 +49,10 @@
 - [x] Cuadros en PDF, uno o todos los del torneo, y compartirlos por WhatsApp
 - [x] Inscritos e información económica en Excel
 - [x] Historial deportivo del jugador y de cada una de sus parejas, en su área y en el panel
-- [ ] Pruebas de extremo a extremo, accesibilidad y rendimiento
-- [ ] Copias de seguridad, supervisión y despliegue
+- [x] Rendimiento medido con cinco años de torneos, y lecturas lentas corregidas
+- [x] Copia de seguridad y recuperación, ensayadas en local
+- [ ] Pruebas de extremo a extremo y accesibilidad
+- [ ] Copias automáticas del proyecto real, supervisión y despliegue
 
 ## Versiones futuras
 
