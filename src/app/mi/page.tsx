@@ -26,9 +26,9 @@ export default async function PlayerPage() {
   const player = await getMyPlayer(user.id);
   const all = player ? await getMyRegistrations(player.player_id) : [];
   // Los torneos terminados se consultan en el historial.
-  const registrations = all.filter(
-    ({ tournament_categories: { tournaments } }) => !["finished", "archived"].includes(tournaments.status),
-  );
+  const registrations = all
+    .filter(({ tournament_categories: { tournaments } }) => !["finished", "archived"].includes(tournaments.status))
+    .sort((a, b) => playOrder(a).localeCompare(playOrder(b)));
 
   return (
     <>
@@ -86,6 +86,12 @@ export default async function PlayerPage() {
       </div>
     </>
   );
+}
+
+/** Primero lo que se juega antes; al final, las inscripciones que ya no valen y los torneos cancelados. */
+function playOrder({ status, tournament_categories: { tournaments } }: MyRegistration): string {
+  const isOn = status === "confirmed" && tournaments.status !== "cancelled";
+  return `${isOn ? 0 : 1} ${tournaments.starts_on}`;
 }
 
 async function RegistrationPanel({ registration }: { registration: MyRegistration }) {

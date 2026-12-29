@@ -39,7 +39,7 @@ export function MatchCard({ match, context }: { match: MatchState; context: Brac
   const details = [
     result && result.outcome !== "played" && OUTCOME_LABEL[result.outcome],
     status !== "finished" && time?.at && `${formatDate(time.at).slice(0, 5)}, ${formatTime(time.at)}`,
-    status !== "finished" && time?.court,
+    status !== "finished" && time?.court?.replace(/ /g, "\u00a0"),
   ].filter(Boolean);
 
   const row = (slot: SlotState, side: "a" | "b") => {
@@ -89,10 +89,10 @@ export function MatchCard({ match, context }: { match: MatchState; context: Brac
         {row(match.b, "b")}
       </div>
       {(details.length > 0 || href) && (
-        <div className="flex justify-between gap-2 bg-muted px-3 py-1 text-xs text-muted-foreground">
-          <span>{details.join(" · ")}</span>
+        <div className="flex flex-wrap justify-between gap-x-2 bg-muted px-3 py-1 text-xs text-muted-foreground">
+          <span>{details.join("\u00a0· ")}</span>
           {href && (
-            <span className="font-semibold text-blue">{status === "finished" ? "Corregir" : "Anotar"}</span>
+            <span className="ml-auto font-semibold text-blue">{status === "finished" ? "Corregir" : "Anotar"}</span>
           )}
         </div>
       )}

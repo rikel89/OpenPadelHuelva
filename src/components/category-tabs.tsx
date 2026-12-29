@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ScrollNav } from "@/components/scroll-nav";
 import { cn } from "@/lib/utils";
 
 /** Categorías de un torneo como enlaces, con una nota opcional bajo cada una. */
@@ -12,7 +13,7 @@ export function CategoryTabs({
   label?: string;
 }) {
   return (
-    <nav aria-label={label} className="-mx-1 flex gap-2 overflow-x-auto p-1">
+    <ScrollNav current={current} aria-label={label} className="-mx-1 flex gap-2 overflow-x-auto p-1">
       {items.map((item) => (
         <Link
           key={item.slug}
@@ -31,6 +32,6 @@ export function CategoryTabs({
           )}
         </Link>
       ))}
-    </nav>
+    </ScrollNav>
   );
 }

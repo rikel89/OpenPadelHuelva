@@ -11,6 +11,8 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   // La web local se abre en 127.0.0.1 (README). Sin esto, Next no activa ahí los formularios al desarrollar.
   allowedDevOrigins: ["127.0.0.1"],
+  // El botón de desarrollo de Next tapaba el menú inferior en el móvil.
+  devIndicators: false,
   // Carteles y logotipos. El navegador reduce antes los que pasan de MAX_UPLOAD_BYTES (modules/images/limits.ts).
   experimental: { serverActions: { bodySizeLimit: "4.3mb" } },
   // 90 es para la foto y el logotipo de la portada, que se ven a gran tamaño.

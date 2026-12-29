@@ -8,8 +8,8 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
       <main id="contenido" className="flex-1">
         {children}
       </main>
-      <footer className="border-t px-4 py-8 text-sm text-muted-foreground md:px-6">
-        <p className="mx-auto max-w-6xl">Open Pádel Tour, el circuito de Open Pádel Huelva.</p>
+      <footer className="border-t text-sm text-muted-foreground">
+        <p className="mx-auto max-w-6xl px-4 py-8 md:px-6">Open Pádel Tour, el circuito de Open Pádel Huelva.</p>
       </footer>
       <SiteBottomNav />
     </div>

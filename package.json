@@ -12,6 +12,7 @@
     "test:db": "vitest run --project db",
     "db:start": "supabase start",
     "db:reset": "supabase db reset",
+    "db:demo": "node --experimental-strip-types --no-warnings supabase/demo/load.mts",
     "db:types": "supabase gen types typescript --local --schema public > src/lib/supabase/database.types.ts"
   },
   "dependencies": {

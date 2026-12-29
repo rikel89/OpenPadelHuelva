@@ -32,8 +32,15 @@ La web queda en http://127.0.0.1:3000. El acceso es por enlace: escribe uno de e
 | `npm run test:db` | Pruebas de integridad y permisos contra Supabase local |
 | `npm run lint` / `npm run typecheck` | Análisis estático y tipos |
 | `npm run db:reset` | Recrea la base local con los datos de demostración |
+| `npm run db:demo` | Añade los datos para enseñar la aplicación (ver abajo) |
 | `npx supabase migration up` | Aplica las migraciones nuevas sin borrar los datos locales |
 | `npm run db:types` | Regenera los tipos tras una migración |
+
+## Datos para una demostración
+
+`npm run db:demo` añade a la base local tres torneos ficticios, sin borrar lo que ya haya: el Open de Invierno a medias, el Open Costa de la Luz con la inscripción abierta y el Torneo de Otoño terminado. El primero termina hoy; para otro día, `npm run db:demo -- 2026-12-30`.
+
+Al repetirlo, esos tres torneos vuelven al punto de partida y se pierde lo que se haya hecho en ellos. La 2ª masculina del Open de Invierno queda sin sortear, para hacerlo en directo, y `jugador@openpadel.test` tiene una final pendiente.
 
 ## Avisos por correo
 

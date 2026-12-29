@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ScrollNav } from "@/components/scroll-nav";
 import { cn } from "@/lib/utils";
 
 export function TournamentPicker({
@@ -12,7 +13,7 @@ export function TournamentPicker({
 }) {
   if (tournaments.length < 2) return null;
   return (
-    <nav aria-label="Elegir torneo" className="mt-4 flex gap-2 overflow-x-auto p-1 -mx-1">
+    <ScrollNav current={current} aria-label="Elegir torneo" className="mt-4 flex gap-2 overflow-x-auto p-1 -mx-1">
       {tournaments.map((tournament) => (
         <Link
           key={tournament.slug}
@@ -26,6 +27,6 @@ export function TournamentPicker({
           {tournament.name}
         </Link>
       ))}
-    </nav>
+    </ScrollNav>
   );
 }

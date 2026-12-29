@@ -1280,6 +1280,22 @@ describe("avisos por correo", () => {
     expect(await flush(tournament)).toEqual([]);
   });
 
+  it("cada llamada reserva un solo aviso, también con la tabla casi vacía", async () => {
+    await db.query("truncate public.email_messages");
+    await prepare();
+    await checkDeferred();
+    // Con una sola fila en las estadísticas, Postgres elige un plan que repetía la subconsulta.
+    await db.query("create temp table waiting as select * from public.email_messages order by seq limit 3");
+    await db.query("truncate public.email_messages");
+    const add = (where: string) =>
+      db.query(`insert into public.email_messages overriding system value select * from waiting ${where}`);
+    await add("order by seq limit 1");
+    await db.query("analyze public.email_messages");
+    await add("order by seq offset 1");
+    expect((await db.query("select * from public.claim_email()")).rowCount).toBe(1);
+    expect(await count("select 1 from public.email_messages where status = 'sending'")).toBe(1);
+  });
+
   it("la cola reserva, reintenta más tarde, abandona al sexto fallo y no envía lo caducado", async () => {
     await db.query("delete from public.email_messages");
     const { tournament, pairs } = await prepare();
@@ -1400,8 +1416,10 @@ describe("permisos (RLS)", () => {
     const matches = await publishedMatches();
     expect(matches).toBeGreaterThan(0);
     const pairs = await publishedPairs(ENERO);
+    const visible = await count("select 1 from public.tournaments where status <> 'draft'");
     await actAs(null);
-    expect(await count("select 1 from public.tournaments")).toBe(2);
+    expect(await count("select 1 from public.tournaments where status = 'draft'")).toBe(0);
+    expect(await count("select 1 from public.tournaments")).toBe(visible);
     expect(await count("select 1 from public.tournament_availability($1)", [ENERO])).toBe(6);
     // Solo se conocen las parejas de los cuadros publicados.
     expect(await count("select 1 from public.visible_pairs($1)", [ENERO])).toBe(pairs);
@@ -1425,10 +1443,16 @@ describe("permisos (RLS)", () => {
   it("un jugador ve lo suyo y su cuadro, nunca los datos personales ajenos", async () => {
     const matches = await publishedMatches();
     expect(matches).toBeGreaterThan(0);
+    const own = await count(
+      `select 1 from public.registration_players rp join public.player_private pp on pp.player_id = rp.player_id
+        where pp.user_id = $1`,
+      [JUGADOR],
+    );
+    expect(own).toBeGreaterThan(0);
     await actAs(JUGADOR);
     expect(await count("select 1 from public.player_private")).toBe(1);
-    expect(await count("select 1 from public.registrations")).toBe(1);
-    expect(await count("select 1 from public.registration_players")).toBe(2);
+    expect(await count("select 1 from public.registrations")).toBe(own);
+    expect(await count("select 1 from public.registration_players")).toBe(2 * own);
     expect(await count("select 1 from public.payments")).toBe(0);
     expect(await count("select 1 from public.staff_members")).toBe(0);
     expect(await count("select 1 from public.matches")).toBe(matches);
@@ -1453,10 +1477,11 @@ describe("permisos (RLS)", () => {
   });
 
   it("administración ve todo y gestiona torneos, pero no altera pagos a mano", async () => {
+    const all = await count("select 1 from public.tournaments");
     await actAs(ADMIN);
-    expect(await count("select 1 from public.tournaments")).toBe(3);
+    expect(await count("select 1 from public.tournaments")).toBe(all);
     expect(await count("select 1 from public.player_private")).toBeGreaterThan(1);
-    expect((await db.query("update public.tournaments set name = 'x'")).rowCount).toBe(3);
+    expect((await db.query("update public.tournaments set name = 'x'")).rowCount).toBe(all);
     await expect(db.query("update public.payments set status = 'refunded'")).rejects.toThrow("permission denied");
   });
 });
