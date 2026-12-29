@@ -105,6 +105,7 @@ export async function saveTournament(
       )
     : await supabase.from("tournaments").update(fields).eq("id", id);
   if (error) return failed("saveTournament update", error);
+  sendEmailsAfterResponse();
   refreshPages();
   return { status: "saved" };
 }

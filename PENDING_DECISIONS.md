@@ -57,8 +57,11 @@ El cuadro real aportado tiene 8 parejas: quienes pierden en cuartos juegan las s
 ## Avisos por correo
 
 - **Dirección de contacto.** Los correos dicen «avisa a la organización» sin indicar cómo. ¿A qué correo o teléfono?
-- **Recibo del pago.** Al anotar un cobro en el panel no se envía ningún correo. ¿Hace falta?
-- **Cambio de fechas o de sede.** Si cambian con parejas ya inscritas, no se avisa. ¿Debe hacerse?
+
+Decidido por la empresa (29/12/2026):
+
+- **Cambio de fechas o de sede:** se avisa por correo a todos los inscritos.
+- **Recibo del pago:** por ahora no se envía al anotar un cobro.
 
 ## Visibilidad
 

@@ -34,6 +34,10 @@ const matchChangeSchema = registrationSchema.extend({
   match: matchSchema,
   previous: z.object({ at: z.string(), court: z.string().nullable() }).nullable(),
 });
+const tournamentChangeSchema = z.object({
+  tournament: tournamentSchema,
+  previous: tournamentSchema.omit({ name: true, slug: true }),
+});
 const drawSchema = registrationSchema.extend({
   category_slug: z.string(),
   match: matchSchema.nullable(),
@@ -71,9 +75,13 @@ const whenAndWhere = ({ at, court }: { at: string; court: string | null }) =>
 const MY_AREA = { label: "Ver mi competición", path: "/mi" };
 const SIGN_IN = "Para entrar no hace falta contraseña: pide el enlace con este mismo correo.";
 
-function tournamentFacts({ starts_on, ends_on, club, city }: z.infer<typeof tournamentSchema>): Content["facts"] {
-  const facts: Content["facts"] = [["Fechas", formatDateRange(starts_on, ends_on)]];
-  if (club) facts.push(["Sede", city ? `${club}, ${city}` : club]);
+const venue = ({ club, city }: { club: string | null; city: string | null }) =>
+  club && city ? `${club}, ${city}` : club;
+
+function tournamentFacts(tournament: z.infer<typeof tournamentSchema>): Content["facts"] {
+  const facts: Content["facts"] = [["Fechas", formatDateRange(tournament.starts_on, tournament.ends_on)]];
+  const place = venue(tournament);
+  if (place) facts.push(["Sede", place]);
   return facts;
 }
 
@@ -190,6 +198,30 @@ function compose(kind: EmailKind, payload: unknown): Content {
           "Si te toca otro partido, te llegará en otro correo.",
         ],
         facts: [],
+      };
+    }
+    case "tournament_changed": {
+      const { tournament, previous } = tournamentChangeSchema.parse(payload);
+      const newDates = previous.starts_on !== tournament.starts_on || previous.ends_on !== tournament.ends_on;
+      const newVenue = previous.club !== tournament.club || previous.city !== tournament.city;
+      const what = newDates && newVenue ? "fechas y de sede" : newDates ? "fechas" : "sede";
+      const before = [
+        ...(newDates ? [formatDateRange(previous.starts_on, previous.ends_on)] : []),
+        ...(newVenue ? [venue(previous) ?? "sede por confirmar"] : []),
+      ].join(", ");
+      return {
+        subject: `Cambio de ${what}: ${tournament.name}`,
+        title: `Cambio de ${what}`,
+        paragraphs: [
+          `La organización ha hecho un cambio de ${what} en ${tournament.name}. Antes era: ${before}.`,
+          "Tu inscripción sigue en pie. Si ya tenías un partido con hora, te avisaremos si cambia.",
+        ],
+        facts: [
+          ["Fechas", formatDateRange(tournament.starts_on, tournament.ends_on)],
+          ["Sede", venue(tournament) ?? "Por confirmar"],
+        ],
+        action: MY_AREA,
+        notes: [SIGN_IN, "Si ya no puedes jugar, avisa a la organización."],
       };
     }
     case "tournament_cancelled": {
