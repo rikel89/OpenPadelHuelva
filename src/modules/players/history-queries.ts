@@ -21,9 +21,11 @@ export async function getPlayerHistory(playerId: string) {
 
   const registrations = data.map((row) => ({
     id: row.registration_id,
-    // Los tipos generados no saben que faltan si no hay compañero o sus datos están por revisar.
-    partnerId: row.partner_id as string | null,
-    partnerSlot: row.partner_slot as number | null,
+    key: row.entry_key,
+    // Los tipos generados no saben que pueden faltar.
+    partner: { id: row.partner_id as string | null, name: row.partner_name },
+    playedIds: row.only_match_ids as string[] | null,
+    othersIds: row.excluded_match_ids,
     category: { slug: row.category_slug, name: row.category_name },
     tournament: {
       id: row.tournament_id,
@@ -61,27 +63,24 @@ export async function getPlayerHistory(playerId: string) {
 
   const entries = registrations
     .flatMap((registration) => {
-      const { tournament, category, partnerId, partnerSlot } = registration;
+      const { tournament, category, partner, playedIds, othersIds } = registration;
       const states = statesByPair.get(registration.id) ?? [];
-      const record = pairRecord(states, registration.id);
+      const record = pairRecord(states, registration.id, (id) =>
+        playedIds ? playedIds.includes(id) : !othersIds.includes(id),
+      );
       const isFinished = OVER.includes(tournament.status);
       // Un torneo por jugar o cancelado sin partidos todavía no es historial.
-      if (record.matches.length === 0 && !isFinished) return [];
+      if (record.matches.length === 0 && (playedIds || !isFinished)) return [];
 
-      const isOver = isFinished || pairPath(states, registration.id).next === null;
+      // Con quien ya no forma pareja no le queda nada por jugar.
+      const isOver = isFinished || playedIds !== null || pairPath(states, registration.id).next === null;
       return [
         {
-          id: registration.id,
+          id: registration.key,
           tournamentId: tournament.id,
           tournament,
           category,
-          partner: partnerSlot
-            ? {
-                id: partnerId,
-                // Los dos nombres de la pareja van en el orden de sus puestos.
-                name: pairs.get(registration.id)?.split(" / ")[partnerSlot - 1] ?? "Compañero",
-              }
-            : null,
+          partner,
           ...record,
           matches: record.matches.map((match) => ({ ...match, rival: pairs.get(match.rivalId) ?? "Pareja" })),
           placement: placement(record, isOver) ?? (isOver ? null : "En juego"),

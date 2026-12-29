@@ -55,6 +55,16 @@ describe("correos", () => {
     expect(renderEmail(message, "https://ejemplo.test", contactPhones("")).text).not.toContain("Contacto");
   });
 
+  it("una sustitución se explica a quien entra, a quien sale y a quien sigue", () => {
+    const added = render("player_added", registration).text;
+    expect(added).toContain("para jugar con David M.");
+    expect(added).toContain("https://ejemplo.test/privacidad");
+    expect(render("player_removed", registration).text).toContain("la pareja que formabas con David M.");
+    expect(render("partner_changed", { ...registration, previous_partner: "Raúl L." }).text).toContain(
+      "juegas ahora con David M. en lugar de Raúl L.",
+    );
+  });
+
   it("el cuadro lleva el primer partido, en hora de Madrid", () => {
     const { text } = render("draw_published", {
       ...registration, category_slug: "quinta-masculina", match, replaces: false,

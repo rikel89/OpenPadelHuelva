@@ -323,14 +323,14 @@ isOneToOne: false
                   ]
                 },"registration_players": {
                   Row: {
-                    "created_at": string,"id": string,"is_live": boolean,"player_id": string,"registration_id": string,"replaced_at": string | null,"slot": number,"tournament_category_id": string
+                    "created_at": string,"id": string,"is_live": boolean,"played_match_ids": (string)[],"player_id": string,"registration_id": string,"replaced_at": string | null,"slot": number,"tournament_category_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"id"?: string,"is_live"?: boolean,"player_id": string,"registration_id": string,"replaced_at"?: string | null,"slot": number,"tournament_category_id": string
+                    "created_at"?: string,"id"?: string,"is_live"?: boolean,"played_match_ids"?: (string)[],"player_id": string,"registration_id": string,"replaced_at"?: string | null,"slot": number,"tournament_category_id": string
                   }
                   Update: {
-                    "created_at"?: string,"id"?: string,"is_live"?: boolean,"player_id"?: string,"registration_id"?: string,"replaced_at"?: string | null,"slot"?: number,"tournament_category_id"?: string
+                    "created_at"?: string,"id"?: string,"is_live"?: boolean,"played_match_ids"?: (string)[],"player_id"?: string,"registration_id"?: string,"replaced_at"?: string | null,"slot"?: number,"tournament_category_id"?: string
                   }
                   Relationships: [
                     {
@@ -578,7 +578,7 @@ isOneToOne: true
                            },
 "player_entries":
 { Args: { "p_player_id": string }; Returns: {
-              "category_name": string,"category_slug": string,"ends_on": string,"partner_id": string,"partner_slot": number,"player_name": string,"registration_id": string,"starts_on": string,"tournament_id": string,"tournament_name": string,"tournament_slug": string,"tournament_status": Database["public"]['Enums']["tournament_status"]
+              "category_name": string,"category_slug": string,"ends_on": string,"entry_key": string,"excluded_match_ids": (string)[],"only_match_ids": (string)[],"partner_id": string,"partner_name": string,"player_name": string,"registration_id": string,"starts_on": string,"tournament_id": string,"tournament_name": string,"tournament_slug": string,"tournament_status": Database["public"]['Enums']["tournament_status"]
             }[]
                            },
 "publish_draw":
@@ -623,6 +623,9 @@ isOneToOne: true
 "set_tournament_poster":
 { Args: { "p_image"?: Json,"p_tournament_id": string }; Returns: undefined
                            },
+"substitute_player":
+{ Args: { "p_consents": Json,"p_max_categories": number,"p_out_player_id": string,"p_player": Json,"p_registration_id": string }; Returns: undefined
+                           },
 "tournament_availability":
 { Args: { "p_tournament_id": string }; Returns: {
               "available": number,"capacity": number,"confirmed": number,"held": number,"tournament_category_id": string
@@ -641,7 +644,7 @@ isOneToOne: true
                            }
           }
           Enums: {
-            "bracket_kind": "main"|"consolation","category_gender": "male"|"female"|"mixed","consent_kind": "regulations"|"privacy","draw_status": "draft"|"published"|"superseded","email_kind": "registration_confirmed"|"registration_cancelled"|"draw_published"|"match_scheduled"|"match_changed"|"match_unscheduled"|"match_removed"|"tournament_cancelled"|"tournament_reactivated"|"tournament_changed","email_status": "pending"|"sending"|"sent"|"failed"|"skipped","match_outcome": "played"|"retirement"|"walkover"|"bye","match_status": "pending"|"scheduled"|"in_progress"|"finished"|"postponed"|"cancelled","payment_method": "stripe"|"manual","payment_status": "pending"|"succeeded"|"failed"|"expired"|"partially_refunded"|"refunded","registration_source": "online"|"manual","registration_status": "pending_payment"|"confirmed"|"cancelled"|"refunded","staff_role": "admin","tournament_status": "draft"|"published"|"in_progress"|"finished"|"archived"|"cancelled"
+            "bracket_kind": "main"|"consolation","category_gender": "male"|"female"|"mixed","consent_kind": "regulations"|"privacy","draw_status": "draft"|"published"|"superseded","email_kind": "registration_confirmed"|"registration_cancelled"|"draw_published"|"match_scheduled"|"match_changed"|"match_unscheduled"|"match_removed"|"tournament_cancelled"|"tournament_reactivated"|"tournament_changed"|"player_added"|"player_removed"|"partner_changed","email_status": "pending"|"sending"|"sent"|"failed"|"skipped","match_outcome": "played"|"retirement"|"walkover"|"bye","match_status": "pending"|"scheduled"|"in_progress"|"finished"|"postponed"|"cancelled","payment_method": "stripe"|"manual","payment_status": "pending"|"succeeded"|"failed"|"expired"|"partially_refunded"|"refunded","registration_source": "online"|"manual","registration_status": "pending_payment"|"confirmed"|"cancelled"|"refunded","staff_role": "admin","tournament_status": "draft"|"published"|"in_progress"|"finished"|"archived"|"cancelled"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -757,7 +760,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "bracket_kind": ["main", "consolation"],"category_gender": ["male", "female", "mixed"],"consent_kind": ["regulations", "privacy"],"draw_status": ["draft", "published", "superseded"],"email_kind": ["registration_confirmed", "registration_cancelled", "draw_published", "match_scheduled", "match_changed", "match_unscheduled", "match_removed", "tournament_cancelled", "tournament_reactivated", "tournament_changed"],"email_status": ["pending", "sending", "sent", "failed", "skipped"],"match_outcome": ["played", "retirement", "walkover", "bye"],"match_status": ["pending", "scheduled", "in_progress", "finished", "postponed", "cancelled"],"payment_method": ["stripe", "manual"],"payment_status": ["pending", "succeeded", "failed", "expired", "partially_refunded", "refunded"],"registration_source": ["online", "manual"],"registration_status": ["pending_payment", "confirmed", "cancelled", "refunded"],"staff_role": ["admin"],"tournament_status": ["draft", "published", "in_progress", "finished", "archived", "cancelled"]
+            "bracket_kind": ["main", "consolation"],"category_gender": ["male", "female", "mixed"],"consent_kind": ["regulations", "privacy"],"draw_status": ["draft", "published", "superseded"],"email_kind": ["registration_confirmed", "registration_cancelled", "draw_published", "match_scheduled", "match_changed", "match_unscheduled", "match_removed", "tournament_cancelled", "tournament_reactivated", "tournament_changed", "player_added", "player_removed", "partner_changed"],"email_status": ["pending", "sending", "sent", "failed", "skipped"],"match_outcome": ["played", "retirement", "walkover", "bye"],"match_status": ["pending", "scheduled", "in_progress", "finished", "postponed", "cancelled"],"payment_method": ["stripe", "manual"],"payment_status": ["pending", "succeeded", "failed", "expired", "partially_refunded", "refunded"],"registration_source": ["online", "manual"],"registration_status": ["pending_payment", "confirmed", "cancelled", "refunded"],"staff_role": ["admin"],"tournament_status": ["draft", "published", "in_progress", "finished", "archived", "cancelled"]
           }
         }
 } as const

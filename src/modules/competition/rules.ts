@@ -32,7 +32,6 @@ export const competitionRulesSchema = z.strictObject({
     .optional(),
   /** En cuántas categorías del mismo torneo puede inscribirse un jugador. */
   maxCategoriesPerPlayer: z.number().int().min(1).optional(),
-  substitutions: z.enum(["never", "before_draw", "always_with_approval"]).optional(),
   minPairs: z.number().int().min(2).optional(),
   minAge: z.number().int().min(0).max(99).optional(),
   /** Tiempo que un partido ocupa la pista al planificar. No limita cuánto dura en realidad. */
@@ -52,7 +51,6 @@ export const RULE_LABELS: Record<RuleKey, string> = {
   seedingEnabled: "Uso de cabezas de serie",
   scoring: "Formato de puntuación",
   maxCategoriesPerPlayer: "Categorías por jugador",
-  substitutions: "Sustitución de jugadores",
   minPairs: "Mínimo de parejas",
   minAge: "Edad mínima",
   matchMinutes: "Duración prevista de los partidos",
@@ -77,6 +75,8 @@ export const COMPANY_RULES: CompetitionRules = {
   goldenPoint: false,
   seedingEnabled: false,
   maxCategoriesPerPlayer: 2,
+  // Se admiten menores de cualquier edad.
+  minAge: 0,
 };
 
 /**

@@ -30,6 +30,7 @@ export default async function AdminRegistrationsPage({
   );
   const registrations = selected ? await listRegistrations(selected.id) : [];
   const confirmed = registrations.filter((row) => row.status === "confirmed");
+  const canSubstitute = selected !== undefined && !["finished", "archived", "cancelled"].includes(selected.status);
   const total = (rows: typeof registrations) =>
     formatCents(rows.reduce((sum, row) => sum + row.price_cents, 0));
 
@@ -94,6 +95,15 @@ export default async function AdminRegistrationsPage({
                       <span className="mt-1 block text-xs text-muted-foreground md:hidden">
                         {category}, {formatCents(row.price_cents)}
                       </span>
+                      {canSubstitute && row.status === "confirmed" && (
+                        <Link
+                          href={`/admin/inscripciones/${row.id}`}
+                          aria-label={`Sustituir a un jugador de ${row.pair}`}
+                          className="mt-1 block w-fit text-xs text-blue underline underline-offset-4"
+                        >
+                          Sustituir a un jugador
+                        </Link>
+                      )}
                       {row.toReview.map(({ playerId, name }) => (
                         <span key={playerId} className="mt-1 block text-xs font-semibold text-[#5c3d00]">
                           Los datos de {name} no coinciden con su ficha.{" "}

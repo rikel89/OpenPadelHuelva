@@ -9,7 +9,7 @@ import { getSessionUser } from "@/modules/auth/session";
 import { requireRules, resolveRules } from "@/modules/competition/rules";
 import { allowRequest } from "@/modules/limits/allow-request";
 import { sendEmailsAfterResponse } from "@/modules/notifications/dispatch";
-import { publicDisplayName, type PlayerInput } from "@/modules/players/schema";
+import { toSubmittedPlayer } from "@/modules/players/schema";
 import { formError, invalidForm, type FormState } from "@/modules/tournaments/form-state";
 import { getTournamentBySlug } from "@/modules/tournaments/queries";
 import { consentDocuments } from "./consents";
@@ -42,15 +42,6 @@ const REJECTIONS: Record<string, FormState> = {
   ),
 };
 
-const toRow = (player: PlayerInput) => ({
-  first_name: player.firstName,
-  last_name: player.lastName,
-  email: player.email,
-  phone: player.phone,
-  birth_date: player.birthDate,
-  display_name: publicDisplayName(player.firstName, player.lastName),
-});
-
 /** Inscribe a una pareja. Queda confirmada al momento: se paga el día del torneo. */
 export async function registerPair(slug: string, _: FormState, formData: FormData): Promise<FormState> {
   const parsed = pairFormSchema.safeParse(readPairForm(formData));
@@ -76,10 +67,8 @@ export async function registerPair(slug: string, _: FormState, formData: FormDat
   const ages: Record<string, string> = {};
   for (const slot of PLAYER_SLOTS) {
     const problem = ageProblem(input[slot].birthDate, today(), rules);
-    if (!problem) continue;
-    ages[`${slot}.birthDate`] = problem.decided
-      ? `La edad mínima es de ${problem.minAge} años.`
-      : "De momento solo pueden inscribirse mayores de edad. Consulta con la organización.";
+    if (problem === null) continue;
+    ages[`${slot}.birthDate`] = `La edad mínima es de ${problem} años.`;
   }
   if (Object.keys(ages).length > 0) {
     return formError("Revisa los campos marcados. No se ha guardado nada.", ages);
@@ -96,7 +85,7 @@ export async function registerPair(slug: string, _: FormState, formData: FormDat
       p_tournament_category_id: category.id,
       p_idempotency_key: idempotencyKey,
       p_expected_price_cents: input.priceCents,
-      p_players: [toRow(input.one), toRow(input.two)],
+      p_players: [toSubmittedPlayer(input.one), toSubmittedPlayer(input.two)],
       p_consents: consentDocuments(tournament.regulations),
       p_max_categories: maxCategoriesPerPlayer,
       p_notes: input.notes,

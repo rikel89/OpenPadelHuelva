@@ -23,13 +23,21 @@ export type PairRecord = {
   titles: BracketKind[];
 };
 
-/** Lo que ha hecho una pareja en un cuadro. */
-export function pairRecord(states: readonly MatchState[], pairId: string): PairRecord {
+/**
+ * Lo que ha hecho una pareja en un cuadro. Si ha habido sustituciones, `playedTogether` dice en qué
+ * partidos la formaban las dos personas del historial.
+ */
+export function pairRecord(
+  states: readonly MatchState[],
+  pairId: string,
+  playedTogether: (matchId: string) => boolean = () => true,
+): PairRecord {
   const matches = [...states]
     .sort((x, y) => compareMatches(x.node, y.node))
     .flatMap((state): HistoryMatch[] => {
       const { a, b, result, node } = state;
       if (!result || a.kind !== "pair" || b.kind !== "pair" || (a.id !== pairId && b.id !== pairId)) return [];
+      if (!playedTogether(node.id)) return [];
       const isA = a.id === pairId;
       return [
         {
@@ -44,13 +52,15 @@ export function pairRecord(states: readonly MatchState[], pairId: string): PairR
     });
 
   const brackets: BracketKind[] = ["main", "consolation"];
+  const finalOf = (bracket: BracketKind) =>
+    states.filter(({ node }) => node.bracket === bracket).sort((x, y) => y.node.round - x.node.round)[0];
   return {
     matches,
-    titles: brackets.filter((bracket) => champion(states, bracket) === pairId),
+    titles: brackets.filter(
+      (bracket) => champion(states, bracket) === pairId && playedTogether(finalOf(bracket).node.id),
+    ),
     finals: brackets.filter((bracket) => {
-      const final = states
-        .filter(({ node }) => node.bracket === bracket)
-        .sort((x, y) => y.node.round - x.node.round)[0];
+      const final = finalOf(bracket);
       // Quien gana la final sin rival es campeón, pero no ha jugado ninguna final.
       return final?.status === "finished" && matches.some(({ id }) => id === final.node.id);
     }),

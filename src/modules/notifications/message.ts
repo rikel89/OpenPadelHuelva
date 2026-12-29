@@ -146,6 +146,59 @@ function compose(kind: EmailKind, payload: unknown): Content {
         notes: ["Si no lo esperabas, consulta con la organización e indica la referencia."],
       };
     }
+    case "player_added": {
+      const data = registrationSchema.parse(payload);
+      return {
+        subject: `Juegas ${data.tournament.name}`,
+        title: "Entras en una pareja",
+        paragraphs: [
+          `La organización te ha apuntado para jugar con ${cleanName(data.partner)} en ${data.tournament.name}, en sustitución de otra persona.`,
+          "Para hacerlo ha anotado tu nombre, correo, teléfono y fecha de nacimiento, y ha aceptado las condiciones en tu nombre.",
+          "Te avisaremos por correo cada vez que tengas un partido con hora.",
+        ],
+        facts: [["Categoría", data.category], ...tournamentFacts(data.tournament), ["Referencia", data.reference]],
+        action: MY_AREA,
+        notes: [
+          SIGN_IN,
+          "Si no sabías nada o no puedes jugar, avisa a la organización.",
+          { text: "Cómo tratamos tus datos", path: "/privacidad" },
+        ],
+      };
+    }
+    case "player_removed": {
+      const data = registrationSchema.parse(payload);
+      return {
+        subject: `Ya no juegas ${data.tournament.name} en ${data.category}`,
+        title: "Otra persona juega en tu lugar",
+        paragraphs: [
+          `La organización te ha sustituido en la pareja que formabas con ${cleanName(data.partner)} en ${data.tournament.name}. Ya no tienes que jugar sus próximos partidos.`,
+          "Los que hayas jugado siguen en tu historial.",
+        ],
+        facts: [
+          ["Categoría", data.category],
+          ["Referencia", data.reference],
+        ],
+        action: { label: "Ver el torneo", path: `/torneos/${data.tournament.slug}` },
+        notes: ["Si no lo esperabas, consulta con la organización e indica la referencia."],
+      };
+    }
+    case "partner_changed": {
+      const data = registrationSchema.extend({ previous_partner: z.string() }).parse(payload);
+      return {
+        subject: `Cambio de pareja: ${data.tournament.name}`,
+        title: "Cambia tu pareja",
+        paragraphs: [
+          `La organización ha hecho una sustitución: en ${data.tournament.name} juegas ahora con ${cleanName(data.partner)} en lugar de ${cleanName(data.previous_partner)}.`,
+          "Conserváis la plaza y, si ya hay cuadro, vuestro sitio en él.",
+        ],
+        facts: [
+          ["Categoría", data.category],
+          ["Referencia", data.reference],
+        ],
+        action: MY_AREA,
+        notes: ["Si no lo esperabas, consulta con la organización e indica la referencia."],
+      };
+    }
     case "draw_published": {
       const data = drawSchema.parse(payload);
       return {

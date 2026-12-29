@@ -1322,6 +1322,97 @@ describe("avisos por correo", () => {
     return new Map(next.states.flatMap(({ node, result }) => (result ? [[node.id, result] as const] : [])));
   };
 
+  describe("sustituciones", () => {
+    const members = async (registration: string) =>
+      (await db.query(
+        "select player_id from public.registration_players where registration_id = $1 and replaced_at is null order by slot",
+        [registration],
+      )).rows.map(({ player_id }) => player_id as string);
+    const newcomer = (email = `${randomUUID()}@example.com`) => ({
+      first_name: "Eva", last_name: "Nueva", email, phone: "+34600000001", birth_date: "2012-01-01", display_name: "Eva Nueva",
+    });
+    const substitute = (registration: string, out: string, who: object) =>
+      db.query("select public.substitute_player($1, $2, $3, $4, 2)", [
+        registration, out, JSON.stringify(who), JSON.stringify([{ kind: "privacy", document_version: "v1" }]),
+      ]);
+    const rejected = async (run: () => Promise<unknown>, message: string) => {
+      await db.query("savepoint s");
+      await expect(run()).rejects.toThrow(message);
+      await db.query("rollback to s");
+    };
+    const entries = async (id: string) =>
+      (await db.query(
+        "select partner_id, only_match_ids, excluded_match_ids from public.player_entries($1) order by only_match_ids is null",
+        [id],
+      )).rows;
+
+    it("con el cuadro en juego, reparte los partidos, avisa a los tres y da la hora a quien entra", async () => {
+      const { tournament, tc, pairs, courts } = await prepare();
+      const { id: draw, nodes } = await drawFor(tc, pairs);
+      const [first, , semifinal] = [nodes[0].id, null, nodes[0].winnerTo!.matchId];
+      await win(draw, nodes, new Map(), first, "a");
+      await setTime(semifinal, "9 days", courts[0]);
+      await flush(tournament);
+      const [out, mate] = await members(pairs[0]);
+
+      await actAs(ADMIN);
+      await substitute(pairs[0], out, newcomer());
+      const [entered] = await members(pairs[0]);
+      expect(entered).not.toBe(out);
+      expect(await entries(out)).toEqual([{ partner_id: mate, only_match_ids: [first], excluded_match_ids: [first] }]);
+      expect(await entries(entered)).toEqual([{ partner_id: mate, only_match_ids: null, excluded_match_ids: [first] }]);
+      expect(await entries(mate)).toEqual([
+        { partner_id: out, only_match_ids: [first], excluded_match_ids: [first] },
+        { partner_id: entered, only_match_ids: null, excluded_match_ids: [first] },
+      ]);
+
+      await db.query("reset role");
+      const sent = await flush(tournament);
+      expect(sent.map(({ kind, player_id }) => [kind, player_id])).toEqual(
+        expect.arrayContaining([
+          ["player_removed", out], ["player_added", entered], ["partner_changed", mate], ["match_scheduled", entered],
+        ]),
+      );
+      expect(sent).toHaveLength(4);
+      // Un cambio posterior ya no llega a quien salió.
+      await setTime(semifinal, "8 days", courts[0]);
+      const told = (await flush(tournament)).filter(({ registration_id }) => registration_id === pairs[0]);
+      expect(told.map(({ player_id }) => player_id).sort()).toEqual([mate, entered].sort());
+    });
+
+    it("quien sale y vuelve conserva cada partido una sola vez", async () => {
+      const { tc, pairs } = await prepare();
+      const { id: draw, nodes } = await drawFor(tc, pairs);
+      const results = await win(draw, nodes, new Map(), nodes[0].id, "a");
+      await win(draw, nodes, results, nodes[1].id, "a");
+      const [out] = await members(pairs[0]);
+      const email = await one("select email from public.player_private where player_id = $1", [out]);
+      await actAs(ADMIN);
+      await substitute(pairs[0], out, newcomer());
+      const [entered] = await members(pairs[0]);
+      await substitute(pairs[0], entered, newcomer(email));
+      expect((await members(pairs[0]))[0]).toBe(out);
+      expect(await entries(entered)).toEqual([]);
+      expect((await entries(out)).map(({ only_match_ids }) => only_match_ids)).toEqual([[nodes[0].id], null]);
+    });
+
+    it("rechaza a quien ya juega, a quien no está en la pareja, un torneo terminado y a quien no administra", async () => {
+      const { tournament, pairs } = await prepare();
+      const [out, mate] = await members(pairs[0]);
+      const [other] = await members(pairs[1]);
+      const email = await one("select email from public.player_private where player_id = $1", [other]);
+      await actAs(ADMIN);
+      await rejected(() => substitute(pairs[0], out, newcomer(email)), "player_already_registered");
+      await rejected(() => substitute(pairs[0], other, newcomer()), "player_not_in_pair");
+      await actAs(JUGADOR);
+      await rejected(() => substitute(pairs[0], mate, newcomer()), "not_admin");
+      await db.query("reset role");
+      await db.query("update public.tournaments set status = 'finished' where id = $1", [tournament]);
+      await actAs(ADMIN);
+      await rejected(() => substitute(pairs[0], out, newcomer()), "tournament_over");
+    });
+  });
+
   it("avisa a los dos al confirmar y al cancelar, cada uno con el nombre del otro", async () => {
     const { tournament, pairs } = await prepare();
     const confirmed = await flush(tournament);

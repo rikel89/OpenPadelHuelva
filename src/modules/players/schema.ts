@@ -43,6 +43,16 @@ export const submittedPlayerSchema = z.object({
   display_name: z.string(),
 });
 
+/** Datos de un jugador como los reciben las funciones de la base de datos. */
+export const toSubmittedPlayer = (player: PlayerInput) => ({
+  first_name: player.firstName,
+  last_name: player.lastName,
+  email: player.email,
+  phone: player.phone,
+  birth_date: player.birthDate,
+  display_name: publicDisplayName(player.firstName, player.lastName),
+});
+
 /** Nombre que se muestra a otras personas, con apellidos. */
 export const publicDisplayName = (firstName: string, lastName: string): string =>
   `${firstName} ${lastName}`.trim().replace(/\s+/g, " ");

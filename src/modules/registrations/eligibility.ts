@@ -50,19 +50,11 @@ export function pairProblem(one: PairMember, two: PairMember): PairProblem | nul
   return samePerson ? "same_person" : null;
 }
 
-const ADULT_AGE = 18;
-
-export type AgeProblem = { minAge: number; decided: boolean };
-
-/**
- * Edad el día de la inscripción. Sin edad mínima decidida no se inscribe a menores, porque tampoco
- * se sabe qué autorización necesitan (ver PENDING_DECISIONS.md).
- */
+/** Edad mínima que no cumple el día de la inscripción, o null si puede inscribirse. */
 export function ageProblem(
   birthDate: string,
   today: string,
-  rules: Pick<CompetitionRules, "minAge">,
-): AgeProblem | null {
-  const minAge = rules.minAge ?? ADULT_AGE;
-  return ageOn(birthDate, today) < minAge ? { minAge, decided: rules.minAge !== undefined } : null;
+  { minAge = 0 }: Pick<CompetitionRules, "minAge">,
+): number | null {
+  return ageOn(birthDate, today) < minAge ? minAge : null;
 }

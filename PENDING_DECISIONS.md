@@ -14,6 +14,9 @@ La propuesta funcional (versión 1.0, 28/12/2026) aún no tiene la aprobación d
 | Abandono o incomparecencia en el historial | Cuentan. Se ha interpretado como derrota de esa pareja y victoria de la rival | `modules/players/history.ts` |
 | Punto de oro | No se juega | `goldenPoint: false` |
 | Sedes | Una por torneo, por ahora | `tournaments.club_id` |
+| Sustituciones | Sí, si hay algún problema, también después del sorteo. Las hace la organización | Inscripciones, «Sustituir a un jugador» |
+| Menores de 18 | Se admiten, sin pedir autorización. No hay edad mínima | `minAge: 0` |
+| Retiradas e impagos | Sin plazo ni penalización: no se dice nada a los jugadores | La organización cancela o sustituye desde el panel |
 | Cabezas de serie | No hay: todas las parejas entran por igual | `seedingEnabled: false` |
 | Cuadros | Públicos | `draws_public` |
 | Premios | Varían | Se configuran por torneo, categoría y cuadro |
@@ -45,7 +48,6 @@ La empresa no ha respondido a estas dos cuestiones. Se aplica un valor para no f
 | --- | --- | --- |
 | ¿Cuánto se reserva la pista para cada partido? | `matchMinutes`, en Horarios | Asignar horas: hay que elegirlo en cada torneo |
 | ¿Qué descanso mínimo hay entre dos partidos de un jugador? | `restMinutes`, en Horarios | Nada: hasta decidirlo no se avisa del descanso |
-| ¿Se admiten sustituciones? ¿También tras el sorteo? | `substitutions` | Gestión de parejas |
 
 El cuadro real aportado tiene 8 parejas: quienes pierden en cuartos juegan las semifinales de consolación. Ese ejemplo no aclara qué ocurre con los BYE.
 
@@ -53,8 +55,6 @@ El cuadro real aportado tiene 8 parejas: quienes pierden en cuartos juegan las s
 
 | Cuestión | Dónde se configura | Qué bloquea |
 | --- | --- | --- |
-| ¿Hay edad mínima, y a qué fecha se mide? ¿Qué autorización necesita un menor? | `minAge`, medida el día de la inscripción | Alta de menores de 18: se rechaza |
-| ¿Hasta cuándo puede retirarse una pareja, y qué pasa si no se presenta o no paga? | Sin definir | Nada: la organización cancela desde el panel |
 | ¿Cuánto se conservan los datos de quien se inscribe y luego cancela? | Sin definir | Borrado de esos datos |
 
 ## Identidad y privacidad

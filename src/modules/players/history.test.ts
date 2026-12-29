@@ -55,6 +55,14 @@ describe("historial de una pareja", () => {
     expect(summary("p3")).toEqual([[], [], "Último partido: semifinal 1"]);
   });
 
+  it("con una sustitución, cada partido y cada título es de quien lo jugó", () => {
+    const first = pairRecord(states, "p1").matches[0].id;
+    const before = pairRecord(states, "p1", (id) => id === first);
+    const after = pairRecord(states, "p1", (id) => id !== first);
+    expect([before.matches.length, before.titles, before.finals]).toEqual([1, [], []]);
+    expect([after.matches.length, after.titles, after.finals]).toEqual([2, ["main"], ["main"]]);
+  });
+
   it("no da por terminada a una pareja que sigue en juego", () => {
     expect(placement(pairRecord(play("p1"), "p2"), false)).toBeNull();
     expect(pairRecord(play("p1"), "p3").matches).toEqual([]);

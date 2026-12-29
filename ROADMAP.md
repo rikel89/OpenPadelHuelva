@@ -28,6 +28,7 @@
 - Aparcado: pago en línea con Stripe, en la rama `claude/project-thread-mzwm0i`
 - [x] Ficha de jugador con sus datos y su historial
 - [x] Corrección de datos de jugadores y revisión de discrepancias
+- [x] Sustitución de un jugador desde el panel, también con el cuadro publicado
 - [x] Área del jugador: parejas inscritas, cartel, premios y normativa
 - [x] Límite de envíos por conexión en acceso e inscripción.
 

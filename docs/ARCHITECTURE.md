@@ -101,7 +101,7 @@ Al guardar un resultado, un horario o publicar un cuadro, un trigger de `2026122
 
 - **Cuadros en PDF:** `/torneos/[slug]/cuadros/pdf` los dibuja en el servidor con pdfkit y los mismos permisos que la web, así que solo llevan los nombres públicos. `bracket-layout.ts` calcula la posición de cada partido y `bracket-pdf.ts` la dibuja. Los sitios por decidir quedan en blanco para poder escribirlos a mano. Si los apellidos no caben junto al marcador, este pasa debajo.
 - **Listados en Excel:** solo administración. El de inscritos lleva datos de contacto; el de cobros, no.
-- **Historial:** `modules/players/history.ts` lo calcula a partir de los resultados cada vez que se consulta. No se guarda, así que una corrección en el cuadro también lo corrige. Lo ve cualquiera que haya entrado con su cuenta, en `/jugadores/<id>`. `player_entries` y `pair_players` dan solo nombres y torneos, así que las tablas de personas siguen cerradas. Cuando haya sustituciones habrá que repartir los partidos entre quien salió y quien entró.
+- **Historial:** `modules/players/history.ts` lo calcula a partir de los resultados cada vez que se consulta. No se guarda, así que una corrección en el cuadro también lo corrige. Lo ve cualquiera que haya entrado con su cuenta, en `/jugadores/<id>`. `player_entries` y `pair_players` dan solo nombres y torneos, así que las tablas de personas siguen cerradas. Si hay una sustitución, `registration_players.played_match_ids` guarda qué partidos había jugado quien sale, y cada partido cuenta solo para quienes lo jugaron.
 
 ## Avisos por correo
 

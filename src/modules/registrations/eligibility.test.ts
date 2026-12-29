@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { resolveRules } from "@/modules/competition/rules";
 import { ageProblem, pairProblem, registrationWindow } from "./eligibility";
 
 const window = {
@@ -45,13 +46,12 @@ describe("pareja de dos personas distintas", () => {
 describe("edad", () => {
   const today = "2026-12-28";
 
-  it("sin edad mínima decidida solo admite a mayores de edad", () => {
-    expect(ageProblem("2008-12-28", today, {})).toBeNull();
-    expect(ageProblem("2008-12-29", today, {})).toEqual({ minAge: 18, decided: false });
+  it("admite a menores salvo que el torneo fije una edad mínima", () => {
+    expect(ageProblem("2016-12-29", today, resolveRules({}))).toBeNull();
   });
 
   it("aplica la edad mínima que fije la organización", () => {
     expect(ageProblem("2010-12-28", today, { minAge: 16 })).toBeNull();
-    expect(ageProblem("2010-12-29", today, { minAge: 16 })).toEqual({ minAge: 16, decided: true });
+    expect(ageProblem("2010-12-29", today, { minAge: 16 })).toBe(16);
   });
 });

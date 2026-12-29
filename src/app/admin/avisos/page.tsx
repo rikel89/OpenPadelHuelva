@@ -18,6 +18,9 @@ export const metadata: Metadata = { title: "Avisos" };
 const KIND: Record<EmailKind, string> = {
   registration_confirmed: "Inscripción confirmada",
   registration_cancelled: "Inscripción cancelada",
+  player_added: "Entra en una pareja",
+  player_removed: "Sale de una pareja",
+  partner_changed: "Cambio de pareja",
   draw_published: "Cuadro publicado",
   match_scheduled: "Próximo partido",
   match_changed: "Cambio de hora o pista",
