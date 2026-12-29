@@ -48,6 +48,8 @@ Al repetirlo, esos tres torneos vuelven al punto de partida y se pierde lo que s
 
 En local llegan todos al buzón de pruebas, http://127.0.0.1:54324, y no sale ninguno real. En `/admin/avisos` se ve qué se ha enviado y se reintenta lo que haya fallado.
 
+Todos llevan los teléfonos de la organización, que se indican en `CONTACT_PHONES` separados por comas. No se escriben en el código porque el repositorio es público.
+
 Se envían al guardar cada cambio. Para que los fallidos se reintenten solos, define `CRON_SECRET` y programa una tarea cada pocos minutos, por ejemplo con Supabase Cron, que llame a `GET /api/avisos` con la cabecera `Authorization: Bearer <CRON_SECRET>`.
 
 El plan gratuito de Resend admite 100 correos al día, y publicar los cuadros de un torneo completo puede superar esa cifra: son dos correos por pareja.
@@ -76,7 +78,7 @@ Las sesiones abiertas no se copian: tras recuperar, cada persona vuelve a entrar
 3. En Authentication, Email Templates: copia `supabase/templates/acceso.html` en **Magic Link** y en **Confirm signup**.
 4. Configura un servidor SMTP propio (Resend). El de Supabase solo sirve para pruebas.
 5. Define en Vercel las variables de `.env.example`.
-   Para los avisos a los jugadores: `RESEND_API_KEY` (basta con permiso de envío), `EMAIL_FROM` y, si quieres recibir las respuestas, `EMAIL_REPLY_TO`.
+   Para los avisos a los jugadores: `RESEND_API_KEY` (basta con permiso de envío), `EMAIL_FROM`, `CONTACT_PHONES` y, si quieres recibir las respuestas, `EMAIL_REPLY_TO`.
 6. Entra una vez con el correo de la primera persona administradora y ejecuta en el editor SQL:
 
 ```sql

@@ -3,6 +3,7 @@ import { dayOf, formatDateRange, formatTime, formatWeekday } from "@/lib/dates";
 import { formatCents } from "@/lib/money";
 import type { Database } from "@/lib/supabase/database.types";
 import { matchName } from "@/modules/competition/view";
+import type { ContactPhone } from "./contact";
 
 export type EmailKind = Database["public"]["Enums"]["email_kind"];
 
@@ -271,12 +272,14 @@ const escapeHtml = (text: string) =>
 export function renderEmail(
   { kind, payload, firstName }: { kind: EmailKind; payload: unknown; firstName: string },
   siteUrl: string,
+  phones: ContactPhone[] = [],
 ) {
   const { subject, title, paragraphs, facts, action, notes } = compose(kind, payload);
   const absolute = (path: string) => new URL(path, siteUrl).toString();
   const url = absolute(action.path);
   const greeting = `Hola, ${cleanName(firstName)}:`;
 
+  const contactLabel = "Contacto de la organización";
   const text = [
     title.toUpperCase(),
     greeting,
@@ -284,6 +287,7 @@ export function renderEmail(
     ...(facts.length > 0 ? [facts.map(([label, value]) => `${label}: ${value}`).join("\n")] : []),
     `${action.label}: ${url}`,
     ...notes.map((note) => (typeof note === "string" ? note : `${note.text}: ${absolute(note.path)}`)),
+    ...(phones.length > 0 ? [`${contactLabel}: ${phones.map(({ label }) => label).join(" / ")}`] : []),
     "Open Pádel Huelva",
   ].join("\n\n");
 
@@ -292,6 +296,12 @@ export function renderEmail(
     typeof note === "string"
       ? escapeHtml(note)
       : `<a href="${escapeHtml(absolute(note.path))}" style="color:#003D91">${escapeHtml(note.text)}</a>`;
+  const contactHtml =
+    phones.length > 0
+      ? `<p style="margin:16px 0 0;font-size:14px">${contactLabel}: ${phones
+          .map(({ label, href }) => `<a href="${escapeHtml(href)}" style="color:#003D91;white-space:nowrap">${escapeHtml(label)}</a>`)
+          .join(" / ")}</p>`
+      : "";
   const rows = facts
     .map(
       ([label, value]) =>
@@ -314,6 +324,7 @@ export function renderEmail(
                 ${rows && `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 24px;border-bottom:1px solid #DCE3EC">${rows}</table>`}
                 <p style="margin:0 0 24px"><a href="${escapeHtml(url)}" style="display:inline-block;background:#CCFF00;color:#06172E;padding:14px 24px;font-weight:700;text-decoration:none;border-radius:8px">${escapeHtml(action.label)}</a></p>
                 ${notes.map((note) => `<p style="margin:0 0 8px;font-size:14px;color:#4A5B73">${noteHtml(note)}</p>`).join("\n                ")}
+                ${contactHtml}
               </td>
             </tr>
           </table>

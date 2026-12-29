@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { contactPhones } from "./contact";
 import { renderEmail, type EmailKind } from "./message";
 
 const registration = {
@@ -39,6 +40,19 @@ describe("correos", () => {
       expect(text).toContain("https://ejemplo.test/privacidad");
       expect(html).toContain('href="https://ejemplo.test/privacidad"');
     }
+  });
+
+  it("todos llevan los teléfonos de contacto que haya configurados", () => {
+    const phones = contactPhones("600 000 000, 600000001, no es un teléfono,");
+    expect(phones).toEqual([
+      { label: "600 000 000", href: "tel:+34600000000" },
+      { label: "600 000 001", href: "tel:+34600000001" },
+    ]);
+    const message = { kind: "registration_cancelled" as const, payload: registration, firstName: "Ana" };
+    const { text, html } = renderEmail(message, "https://ejemplo.test", phones);
+    expect(text).toContain("Contacto de la organización: 600 000 000 / 600 000 001");
+    expect(html).toContain('href="tel:+34600000001"');
+    expect(renderEmail(message, "https://ejemplo.test", contactPhones("")).text).not.toContain("Contacto");
   });
 
   it("el cuadro lleva el primer partido, en hora de Madrid", () => {

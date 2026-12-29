@@ -64,10 +64,9 @@ El cuadro real aportado tiene 8 parejas: quienes pierden en cuartos juegan las s
 
 ## Avisos por correo
 
-- **Dirección de contacto.** Los correos dicen «avisa a la organización» sin indicar cómo. ¿A qué correo o teléfono?
-
 Decidido por la empresa (29/12/2026):
 
+- **Contacto:** todos los correos llevan los dos teléfonos de la organización. Hay que ponerlos en `CONTACT_PHONES` al publicar la web.
 - **Cambio de fechas o de sede:** se avisa por correo a todos los inscritos.
 - **Recibo del pago:** por ahora no se envía al anotar un cobro.
 

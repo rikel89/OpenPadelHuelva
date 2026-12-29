@@ -6,6 +6,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader } from "@/component
 import { formatDateTime, today } from "@/lib/dates";
 import { selectTournament } from "@/modules/admin/select-tournament";
 import { requireAdmin } from "@/modules/auth/session";
+import { contactPhones } from "@/modules/notifications/contact";
 import type { EmailKind } from "@/modules/notifications/message";
 import { listEmails } from "@/modules/notifications/queries";
 import { getTransport } from "@/modules/notifications/transport";
@@ -68,6 +69,11 @@ export default async function AdminEmailsPage({ searchParams }: PageProps<"/admi
       {!transport && (
         <p className="mt-6 max-w-4xl rounded-lg border-l-4 border-destructive bg-card p-4">
           El envío de correos no está configurado. Los avisos esperan en la cola hasta que caducan.
+        </p>
+      )}
+      {contactPhones().length === 0 && (
+        <p className="mt-6 max-w-4xl rounded-lg border-l-4 border-destructive bg-card p-4">
+          Los correos salen sin teléfono de contacto. Indícalo en la variable <code>CONTACT_PHONES</code>.
         </p>
       )}
       {selected && unsent > 0 && (

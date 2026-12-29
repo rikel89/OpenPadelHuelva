@@ -2,6 +2,7 @@ import "server-only";
 import { after } from "next/server";
 import { getPublicEnv } from "@/lib/env";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { contactPhones } from "./contact";
 import { renderEmail } from "./message";
 import { getTransport, type SendResult } from "./transport";
 
@@ -17,6 +18,7 @@ export async function dispatchEmails(): Promise<number> {
   }
   const supabase = createAdminClient();
   const siteUrl = getPublicEnv().NEXT_PUBLIC_SITE_URL;
+  const phones = contactPhones();
   const deadline = Date.now() + MAX_MS;
   let sent = 0;
 
@@ -31,6 +33,7 @@ export async function dispatchEmails(): Promise<number> {
       const email = renderEmail(
         { kind: message.kind, payload: message.payload, firstName: message.first_name },
         siteUrl,
+        phones,
       );
       outcome = await transport.send({ id: message.id, to: message.email, ...email }).catch(
         // Sin respuesta no se sabe si salió. El identificador evita que Resend lo repita.
