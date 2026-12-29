@@ -14,6 +14,12 @@ La propuesta funcional (versión 1.0, 28/12/2026) aún no tiene la aprobación d
 | Cuadros | Públicos | `draws_public` |
 | Premios | Varían | Se configuran por torneo, categoría y cuadro |
 
+## Decidido por la empresa (29/12/2026)
+
+| Cuestión | Respuesta | Cómo se aplica |
+| --- | --- | --- |
+| Nombre | Open Pádel Huelva | En la web, el panel, los correos y los PDF. `project_id` de `supabase/config.jsonc` no cambia: identifica las bases de datos locales ya creadas |
+
 Las reglas comunes a todos los torneos están en `COMPANY_RULES`, en `src/modules/competition/rules.ts`. Un torneo o una categoría pueden cambiarlas.
 
 ## Provisional, por confirmar con la empresa (29/12/2026)
@@ -71,7 +77,6 @@ El cuadro real aportado tiene 8 parejas: quienes pierden en cuartos juegan las s
 - Cuentas de la empresa en Supabase, Vercel y Resend, y dominio definitivo.
 - **Copias de seguridad.** El plan gratuito de Supabase no hace copias automáticas. El Pro hace una al día y guarda siete días. ¿Qué plan se contrata, quién guarda las copias manuales y durante cuánto tiempo?
 - **Pago en línea:** aparcado. La integración con Stripe está hecha en la rama `claude/project-thread-mzwm0i`, por si se retoma.
-- Nombre definitivo del producto. La portada dice «Open Pádel Huelva» y el resto de la aplicación «Open Pádel Tour».
 - Fotografía de la portada: es una imagen ilustrativa generada, no una foto de la empresa.
 - Logotipo en formato vectorial original. El actual se ha trazado a partir de una imagen.
 - Visibilidad del repositorio: ahora es público.
