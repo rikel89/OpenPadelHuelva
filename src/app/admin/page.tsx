@@ -11,7 +11,7 @@ import { formatCents } from "@/lib/money";
 import { getDashboard } from "@/modules/admin/queries";
 import { selectTournament } from "@/modules/admin/select-tournament";
 import { requireAdmin } from "@/modules/auth/session";
-import { resolveRules, RULE_LABELS, undecidedRules } from "@/modules/competition/rules";
+import { provisionalRules, resolveRules, RULE_LABELS, undecidedRules } from "@/modules/competition/rules";
 import { TOURNAMENT_STATUS } from "@/modules/labels";
 import { countEmails } from "@/modules/notifications/queries";
 import { getTournamentBySlug, listTournaments } from "@/modules/tournaments/queries";
@@ -49,7 +49,8 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
   ]);
   const status = TOURNAMENT_STATUS[selected.status];
   const rules = resolveRules(detail?.rules ?? {});
-  const undecided = undecidedRules(rules);
+  const provisional = provisionalRules(detail?.rules ?? {});
+  const undecided = [...undecidedRules(rules), ...provisional];
   // Solo interesa mientras aún se pueden sumar parejas.
   const minPairs = selected.status === "published" ? (rules.minPairs ?? 0) : 0;
 
@@ -104,7 +105,7 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
           <h2 className="title text-2xl">Reglas por decidir</h2>
           <ul className="mt-2 list-inside list-disc text-sm sm:columns-2 lg:columns-3">
             {undecided.map((key) => (
-              <li key={key}>{RULE_LABELS[key]}</li>
+              <li key={key}>{RULE_LABELS[key]}{provisional.includes(key) && " (se aplica un valor provisional)"}</li>
             ))}
           </ul>
         </section>

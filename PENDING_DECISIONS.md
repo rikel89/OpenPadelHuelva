@@ -1,6 +1,6 @@
 # Decisiones pendientes
 
-La propuesta funcional (versión 1.0, 28/12/2026) aún no tiene la aprobación definitiva de la empresa. Mientras una regla siga aquí, la aplicación la trata como **sin decidir** y no aplica ningún valor supuesto.
+La propuesta funcional (versión 1.0, 28/12/2026) aún no tiene la aprobación definitiva de la empresa. Mientras una regla siga aquí, la aplicación la trata como **sin decidir** y no aplica ningún valor supuesto, salvo las dos marcadas como provisionales.
 
 ## Decidido por la empresa (28/12/2026)
 
@@ -16,12 +16,20 @@ La propuesta funcional (versión 1.0, 28/12/2026) aún no tiene la aprobación d
 
 Las reglas comunes a todos los torneos están en `COMPANY_RULES`, en `src/modules/competition/rules.ts`. Un torneo o una categoría pueden cambiarlas.
 
+## Provisional, por confirmar con la empresa (29/12/2026)
+
+La empresa no ha respondido a estas dos cuestiones. Se aplica un valor para no frenar el desarrollo. Se cambia para todos los torneos en `PROVISIONAL_RULES`, junto a `COMPANY_RULES`, y para uno solo en el panel, en Cuadros, «Reglas de juego de este torneo».
+
+| Cuestión | Valor provisional | Regla |
+| --- | --- | --- |
+| ¿Quien pasa sin rival (BYE) y pierde su primer partido va a consolación? | Sí. Con 8 o 16 parejas no influye. Un cuadro ya sorteado no cambia | `byeLoserGoesToConsolation` |
+| ¿A qué formato se juega? | Dos sets a 6 juegos y súper tie-break a 10 si hay empate. Al cambiarlo, vale también para los cuadros ya sorteados | `scoring` |
+
 ## Reglas de competición
 
 | Cuestión | Dónde se configura | Qué bloquea |
 | --- | --- | --- |
-| ¿Quien pasa sin rival (BYE) y pierde después va a consolación? | `byeLoserGoesToConsolation` | Sortear cuando no hay 8 o 16 parejas. Se puede elegir en cada torneo |
-| Formato: sets, juegos, punto de oro, último set | `scoring` | Nada: hasta decidirlo solo se comprueba quién gana más sets |
+| ¿Se juega con punto de oro? | `scoring.goldenPoint` | Nada: no cambia los marcadores posibles |
 | ¿Cuánto se reserva la pista para cada partido? | `matchMinutes`, en Horarios | Asignar horas: hay que elegirlo en cada torneo |
 | ¿Qué descanso mínimo hay entre dos partidos de un jugador? | `restMinutes`, en Horarios | Nada: hasta decidirlo no se avisa del descanso |
 | ¿Puede jugarse un torneo en varias sedes? | Una sede por torneo | Nada: se usan las pistas de la sede del torneo |

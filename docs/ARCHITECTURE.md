@@ -16,7 +16,7 @@ supabase/         Migraciones, datos de demostración, plantilla de correo y pru
 
 1. **Las reglas son funciones puras.** `modules/competition` y `modules/registrations` no importan React, Next ni Supabase.
 2. **La base de datos garantiza lo que no puede fallar:** aforo, dos jugadores por pareja, jugador no repetido, solo confirmadas en el sorteo y permisos.
-3. **Una regla sin decidir no tiene valor por defecto.** `requireRules` falla e indica cuál falta. `matches` guarda a dónde avanzan ganador y perdedor como dato.
+3. **Una regla sin decidir no tiene valor por defecto.** `requireRules` falla e indica cuál falta. Las pocas excepciones están en `PROVISIONAL_RULES` y el panel las marca como provisionales. `matches` guarda a dónde avanzan ganador y perdedor como dato.
 4. **Todo cerrado por defecto.** Cada tabla tiene RLS y cada permiso se concede de forma explícita.
 
 ## Modelo de entidades
