@@ -46,8 +46,9 @@ describe("pareja de dos personas distintas", () => {
 describe("edad", () => {
   const today = "2026-12-28";
 
-  it("admite a menores salvo que el torneo fije una edad mínima", () => {
-    expect(ageProblem("2016-12-29", today, resolveRules({}))).toBeNull();
+  it("admite a menores desde los 14 años, que se cumplen el mismo día", () => {
+    expect(ageProblem("2012-12-28", today, resolveRules({}))).toBeNull();
+    expect(ageProblem("2012-12-29", today, resolveRules({}))).toBe(14);
   });
 
   it("aplica la edad mínima que fije la organización", () => {

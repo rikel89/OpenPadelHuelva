@@ -75,8 +75,8 @@ export const COMPANY_RULES: CompetitionRules = {
   goldenPoint: false,
   seedingEnabled: false,
   maxCategoriesPerPlayer: 2,
-  // Se admiten menores de cualquier edad.
-  minAge: 0,
+  // Por debajo, el consentimiento para tratar sus datos lo tienen que dar sus padres o tutores.
+  minAge: 14,
 };
 
 /**

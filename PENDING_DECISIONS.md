@@ -15,7 +15,7 @@ La propuesta funcional (versión 1.0, 28/12/2026) aún no tiene la aprobación d
 | Punto de oro | No se juega | `goldenPoint: false` |
 | Sedes | Una por torneo, por ahora | `tournaments.club_id` |
 | Sustituciones | Sí, si hay algún problema, también después del sorteo. Las hace la organización | Inscripciones, «Sustituir a un jugador» |
-| Menores de 18 | Se admiten, sin pedir autorización. No hay edad mínima | `minAge: 0` |
+| Menores de 18 | Se admiten desde los 14 años, cumplidos el día de la inscripción, sin pedir autorización | `minAge: 14` |
 | Retiradas e impagos | Sin plazo ni penalización: no se dice nada a los jugadores | La organización cancela o sustituye desde el panel |
 | Cabezas de serie | No hay: todas las parejas entran por igual | `seedingEnabled: false` |
 | Cuadros | Públicos | `draws_public` |
