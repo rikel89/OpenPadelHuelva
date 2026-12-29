@@ -22,6 +22,7 @@ const KIND: Record<EmailKind, string> = {
   match_changed: "Cambio de hora o pista",
   match_unscheduled: "Partido sin hora",
   match_removed: "Ya no juega ese partido",
+  tournament_changed: "Cambio de fechas o sede",
   tournament_cancelled: "Torneo cancelado",
   tournament_reactivated: "El torneo sigue adelante",
 };

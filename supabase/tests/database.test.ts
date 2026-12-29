@@ -1439,6 +1439,36 @@ describe("avisos por correo", () => {
     expect(kinds(await flush(tournament))).toEqual(Array(16).fill("tournament_reactivated"));
   });
 
+  it("cambiar las fechas o la sede avisa una vez a cada inscrito, con lo que sabía antes", async () => {
+    const { tournament, pairs } = await prepare();
+    await db.query("update public.registrations set status = 'cancelled' where id = $1", [pairs[0]]);
+    await flush(tournament);
+    const move = (days: number) =>
+      db.query("update public.tournaments set starts_on = current_date + $2::int, ends_on = current_date + $2::int + 1 where id = $1", [
+        tournament, days,
+      ]);
+    const day = (days: number) => one(`select (current_date + ${days})::text`);
+
+    // Dos cambios antes de que salga el primero: solo cuenta el resultado.
+    await move(15);
+    await move(20);
+    const moved = await flush(tournament);
+    expect(kinds(moved)).toEqual(Array(14).fill("tournament_changed"));
+    expect(moved[0].payload.tournament).toMatchObject({ starts_on: await day(20), club: "Sede de prueba" });
+    expect(moved[0].payload.previous).toMatchObject({ starts_on: await day(10), ends_on: await day(11) });
+
+    await move(25);
+    await move(20);
+    expect(await flush(tournament)).toEqual([]);
+
+    await db.query("update public.tournaments set club_id = null where id = $1", [tournament]);
+    const [venue] = await flush(tournament);
+    expect(venue.payload.previous).toMatchObject({ club: "Sede de prueba", starts_on: await day(20) });
+
+    await db.query("update public.tournaments set name = 'Otro nombre' where id = $1", [tournament]);
+    expect(await flush(tournament)).toEqual([]);
+  });
+
   it("un torneo ya terminado no avisa a nadie", async () => {
     const { tournament, pairs } = await prepare();
     await flush(tournament);

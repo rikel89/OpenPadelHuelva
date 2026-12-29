@@ -75,6 +75,25 @@ describe("correos", () => {
       .toContain("José María O'Neill-Ruiz R.");
   });
 
+  it("un cambio de fechas o de sede dice solo lo que cambia y lo que había", () => {
+    const { tournament } = registration;
+    const dates = render("tournament_changed", {
+      tournament, previous: { ...tournament, starts_on: "2027-01-16", ends_on: "2027-01-17" },
+    });
+    expect(dates.subject).toBe("Cambio de fechas: Torneo de Enero");
+    expect(dates.text).toContain("Antes era: 16/01/2027 a 17/01/2027.");
+    expect(dates.text).toContain("Fechas: 23/01/2027 a 24/01/2027");
+    const venue = render("tournament_changed", { tournament, previous: { ...tournament, club: null, city: null } });
+    expect(venue.subject).toMatch(/^Cambio de sede/);
+    expect(venue.text).toContain("Antes era: sede por confirmar.");
+    const both = render("tournament_changed", {
+      tournament: { ...tournament, club: null, city: null }, previous: { ...tournament, starts_on: "2027-01-22" },
+    });
+    expect(both.subject).toMatch(/^Cambio de fechas y de sede/);
+    expect(both.text).toContain("Antes era: 22/01/2027 a 24/01/2027, Club Demo, Huelva.");
+    expect(both.text).toContain("Sede: Por confirmar");
+  });
+
   it("escapa los textos del torneo", () => {
     const { html } = render("tournament_cancelled", {
       tournament: { ...registration.tournament, name: "Pádel & <b>amigos</b>" },

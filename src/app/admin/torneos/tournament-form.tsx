@@ -10,10 +10,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { toLocalInput } from "@/lib/dates";
 import { saveTournament } from "@/modules/tournaments/actions";
 import { NEW_CLUB } from "@/modules/tournaments/schema";
+import type { TournamentStatus } from "@/modules/tournaments/status";
 
 type Values = {
   id: string;
   name: string;
+  status: TournamentStatus;
   description: string | null;
   regulations: string | null;
   club_id: string | null;
@@ -42,6 +44,11 @@ export function TournamentForm({
     setSavedClub(tournament?.club_id);
     setClubId(tournament?.club_id ?? "");
   }
+
+  const isAnnounced = tournament?.status === "published" || tournament?.status === "in_progress";
+  const willNotify =
+    isAnnounced &&
+    (startsOn !== tournament.starts_on || endsOn !== tournament.ends_on || clubId !== (tournament.club_id ?? ""));
 
   return (
     <form {...formProps} className="grid gap-6 rounded-lg border bg-card p-5 md:p-6">
@@ -108,6 +115,11 @@ export function TournamentForm({
           </Field>
         </div>
       )}
+
+      <p role="status" className="rounded-lg border-l-4 border-blue bg-accent p-4 text-sm empty:hidden">
+        {willNotify &&
+          "Al guardar, los jugadores inscritos recibirán un correo con el cambio de fechas o de sede. Las horas y pistas ya asignadas no se mueven: revísalas en Horarios."}
+      </p>
 
       <div className="grid gap-6 sm:grid-cols-2">
         <Field

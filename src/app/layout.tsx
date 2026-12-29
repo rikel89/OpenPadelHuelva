@@ -13,10 +13,10 @@ const barlow = Barlow_Condensed({
 
 export const metadata: Metadata = {
   metadataBase: new URL(getPublicEnv().NEXT_PUBLIC_SITE_URL),
-  title: { default: "Open Pádel Tour", template: "%s | Open Pádel Tour" },
+  title: { default: "Open Pádel Huelva", template: "%s | Open Pádel Huelva" },
   description: "Torneos de pádel por parejas organizados por Open Pádel Huelva.",
-  applicationName: "Open Pádel Tour",
-  appleWebApp: { capable: true, title: "Pádel Tour", statusBarStyle: "black-translucent" },
+  applicationName: "Open Pádel Huelva",
+  appleWebApp: { capable: true, title: "Pádel Huelva", statusBarStyle: "black-translucent" },
 };
 
 export const viewport: Viewport = { themeColor: "#06172E", viewportFit: "cover" };

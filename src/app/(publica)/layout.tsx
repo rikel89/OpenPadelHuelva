@@ -9,7 +9,7 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
         {children}
       </main>
       <footer className="border-t text-sm text-muted-foreground">
-        <p className="mx-auto max-w-6xl px-4 py-8 md:px-6">Open Pádel Tour, el circuito de Open Pádel Huelva.</p>
+        <p className="mx-auto max-w-6xl px-4 py-8 md:px-6">Open Pádel Huelva. Torneos de pádel por parejas.</p>
       </footer>
       <SiteBottomNav />
     </div>
