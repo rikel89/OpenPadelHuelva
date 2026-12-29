@@ -13,6 +13,7 @@ import { selectTournament } from "@/modules/admin/select-tournament";
 import { requireAdmin } from "@/modules/auth/session";
 import { resolveRules, RULE_LABELS, undecidedRules } from "@/modules/competition/rules";
 import { TOURNAMENT_STATUS } from "@/modules/labels";
+import { countEmails } from "@/modules/notifications/queries";
 import { getTournamentBySlug, listTournaments } from "@/modules/tournaments/queries";
 
 export const metadata: Metadata = { title: "Resumen" };
@@ -41,9 +42,10 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
     );
   }
 
-  const [dashboard, detail] = await Promise.all([
+  const [dashboard, detail, unsentEmails] = await Promise.all([
     getDashboard(selected.id),
     getTournamentBySlug(selected.slug),
+    countEmails(selected.id),
   ]);
   const status = TOURNAMENT_STATUS[selected.status];
   const rules = resolveRules(detail?.rules ?? {});
@@ -84,6 +86,18 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
           </div>
         ))}
       </dl>
+      <p className="mt-4 text-sm">
+        <Link
+          href={`/admin/avisos?torneo=${selected.slug}`}
+          className={unsentEmails > 0 ? "font-semibold text-destructive underline underline-offset-4" : "text-blue underline underline-offset-4"}
+        >
+          {unsentEmails === 0
+            ? "Ver los avisos por correo"
+            : unsentEmails === 1
+              ? "1 aviso por correo no ha salido"
+              : `${unsentEmails} avisos por correo no han salido`}
+        </Link>
+      </p>
 
       {undecided.length > 0 && (
         <section className="mt-6 rounded-lg border-l-4 border-blue bg-accent p-5">

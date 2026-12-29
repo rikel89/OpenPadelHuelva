@@ -47,9 +47,16 @@ export function slotText(
 /** "Cuartos 1", "Semifinal 2" o "Final"; los de consolación lo indican. */
 export function matchTitle({ node }: MatchState, states: readonly MatchState[]): string {
   const total = Math.max(...states.filter((s) => s.node.bracket === node.bracket).map((s) => s.node.round));
-  const name = roundName(node.round, total);
-  const title = node.round === total ? name : `${name === "Semifinales" ? "Semifinal" : name} ${node.position}`;
-  return node.bracket === "consolation" ? `${title} de consolación` : title;
+  return matchName(node, total);
+}
+
+export function matchName(
+  { bracket, round, position }: Pick<MatchNode, "bracket" | "round" | "position">,
+  totalRounds: number,
+): string {
+  const name = roundName(round, totalRounds);
+  const title = round === totalRounds ? name : `${name === "Semifinales" ? "Semifinal" : name} ${position}`;
+  return bracket === "consolation" ? `${title} de consolación` : title;
 }
 
 /** Próximo partido de una pareja y a cuál iría si gana o si pierde. */

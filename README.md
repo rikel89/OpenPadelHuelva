@@ -35,6 +35,14 @@ La web queda en http://127.0.0.1:3000. El acceso es por enlace: escribe uno de e
 | `npx supabase migration up` | Aplica las migraciones nuevas sin borrar los datos locales |
 | `npm run db:types` | Regenera los tipos tras una migración |
 
+## Avisos por correo
+
+En local llegan todos al buzón de pruebas, http://127.0.0.1:54324, y no sale ninguno real. En `/admin/avisos` se ve qué se ha enviado y se reintenta lo que haya fallado.
+
+Se envían al guardar cada cambio. Para que los fallidos se reintenten solos, define `CRON_SECRET` y programa una tarea cada pocos minutos, por ejemplo con Supabase Cron, que llame a `GET /api/avisos` con la cabecera `Authorization: Bearer <CRON_SECRET>`.
+
+El plan gratuito de Resend admite 100 correos al día, y publicar los cuadros de un torneo completo puede superar esa cifra: son dos correos por pareja.
+
 ## Conectar un proyecto real de Supabase
 
 1. `npx supabase link` y `npx supabase db push`. Los datos de demostración no se suben.
@@ -42,6 +50,7 @@ La web queda en http://127.0.0.1:3000. El acceso es por enlace: escribe uno de e
 3. En Authentication, Email Templates: copia `supabase/templates/acceso.html` en **Magic Link** y en **Confirm signup**.
 4. Configura un servidor SMTP propio (Resend). El de Supabase solo sirve para pruebas.
 5. Define en Vercel las variables de `.env.example`.
+   Para los avisos a los jugadores: `RESEND_API_KEY` (basta con permiso de envío), `EMAIL_FROM` y, si quieres recibir las respuestas, `EMAIL_REPLY_TO`.
 6. Entra una vez con el correo de la primera persona administradora y ejecuta en el editor SQL:
 
 ```sql

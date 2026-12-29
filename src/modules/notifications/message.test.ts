@@ -1,0 +1,85 @@
+import { describe, expect, it } from "vitest";
+import { renderEmail, type EmailKind } from "./message";
+
+const registration = {
+  tournament: {
+    name: "Torneo de Enero", slug: "torneo-de-enero", starts_on: "2027-01-23", ends_on: "2027-01-24",
+    club: "Club Demo", city: "Huelva",
+  },
+  category: "Quinta masculina",
+  reference: "OPT-1234",
+  price_cents: 4000,
+  partner: "David M.",
+};
+const match = {
+  bracket: "main", round: 1, total_rounds: 3, position: 2,
+  at: "2027-01-23T11:00:00+00:00", court: "Pista 2", rival: "Raúl L. / Javier T.",
+};
+const previous = { at: "2027-01-23T10:00:00+00:00", court: "Pista 1" };
+const render = (kind: EmailKind, payload: unknown, firstName = "Jesús") =>
+  renderEmail({ kind, payload, firstName }, "https://ejemplo.test");
+
+describe("correos", () => {
+  it("la confirmación lleva referencia, importe y acceso individual", () => {
+    const { subject, text, html } = render("registration_confirmed", registration);
+    expect(subject).toBe("Inscripción confirmada: Torneo de Enero");
+    for (const piece of ["David M.", "OPT-1234", "40,00", "23/01/2027 a 24/01/2027", "https://ejemplo.test/mi"]) {
+      expect(text).toContain(piece);
+    }
+    expect(html).toContain('href="https://ejemplo.test/mi"');
+    expect(render("registration_confirmed", { ...registration, price_cents: 0 }).text).not.toContain("Pago");
+  });
+
+  it("el cuadro lleva el primer partido, en hora de Madrid", () => {
+    const { text } = render("draw_published", {
+      ...registration, category_slug: "quinta-masculina", match, replaces: false,
+    });
+    expect(text).toContain("Partido: Cuartos 2");
+    expect(text).toContain("Rivales: Raúl L. / Javier T.");
+    expect(text).toContain("Hora: sábado 23/01 a las 12:00");
+    expect(text).toContain("/torneos/torneo-de-enero/cuadros?categoria=quinta-masculina");
+  });
+
+  it("un cambio dice lo nuevo y lo anterior, y distingue si solo cambia la pista", () => {
+    const moved = render("match_changed", { ...registration, match, previous });
+    expect(moved.subject).toBe("Cambio de horario: sábado 23/01 a las 12:00, Pista 2");
+    expect(moved.text).toContain("Antes era: sábado 23/01 a las 11:00, Pista 1.");
+    const court = render("match_changed", {
+      ...registration, match, previous: { at: "2027-01-23T11:00:00Z", court: null },
+    });
+    expect(court.subject).toMatch(/^Cambio de pista/);
+  });
+
+  it("sin rival, hora o pista lo dice en lugar de dejar un hueco", () => {
+    const { text } = render("match_scheduled", {
+      ...registration, match: { ...match, rival: null, court: null }, previous: null,
+    });
+    expect(text).toContain("Rivales: Por decidir");
+    expect(text).toContain("Pista: Por confirmar");
+    const unscheduled = render("match_unscheduled", {
+      ...registration, match: { ...match, at: null, court: null }, previous,
+    });
+    expect(unscheduled.text).toContain("Hora: Por confirmar");
+    expect(unscheduled.subject).toContain("11:00");
+  });
+
+  it("un nombre malicioso no puede colar enlaces ni HTML", () => {
+    const { text, html } = render("registration_confirmed", {
+      ...registration, partner: 'Premio en https://malo.com/x <a href="//malo.com">aquí</a> A.',
+    });
+    for (const content of [text, html]) {
+      expect(content).not.toContain("malo.com");
+      expect(content).not.toContain("https://malo");
+    }
+    expect(render("registration_confirmed", { ...registration, partner: "José María O'Neill-Ruiz R." }).text)
+      .toContain("José María O'Neill-Ruiz R.");
+  });
+
+  it("escapa los textos del torneo", () => {
+    const { html } = render("tournament_cancelled", {
+      tournament: { ...registration.tournament, name: "Pádel & <b>amigos</b>" },
+    });
+    expect(html).not.toContain("<b>");
+    expect(html).toContain("&#38;");
+  });
+});

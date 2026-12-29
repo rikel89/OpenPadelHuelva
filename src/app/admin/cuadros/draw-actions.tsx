@@ -33,8 +33,8 @@ export function DrawActions({
           key: "publish",
           label: "Publicar cuadro",
           confirm: published
-            ? "Sustituirá al cuadro publicado y cualquiera podrá verlo en la web."
-            : "Cualquiera podrá verlo en la web y la categoría dejará de admitir parejas.",
+            ? "Sustituirá al cuadro publicado, cualquiera podrá verlo en la web y sus parejas recibirán un correo."
+            : "Cualquiera podrá verlo en la web, la categoría dejará de admitir parejas y las inscritas recibirán un correo.",
           run: () => publishDraw(draftId),
         },
         {

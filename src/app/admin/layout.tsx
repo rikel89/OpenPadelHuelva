@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarClock, ClipboardList, House, LogOut, Network, Trophy, UsersRound } from "lucide-react";
+import { CalendarClock, ClipboardList, House, LogOut, Mail, Network, Trophy, UsersRound } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
 import { BottomNav, NavLink } from "@/components/nav-link";
 import { Button } from "@/components/ui/button";
@@ -20,6 +20,8 @@ const SECTIONS = [
   { href: "/admin/horarios", label: "Horarios", icon: <CalendarClock aria-hidden /> },
   { href: "/admin/jugadores", label: "Jugadores", icon: <UsersRound aria-hidden /> },
 ];
+/** En el móvil no cabe en la barra: se llega desde el resumen. */
+const EMAILS = { href: "/admin/avisos", label: "Avisos", icon: <Mail aria-hidden />, exact: false };
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const user = await requireAdmin();
@@ -31,7 +33,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         </Link>
         <nav aria-label="Administración" className="mt-10 hidden flex-1 md:block">
           <ul className="grid gap-1">
-            {SECTIONS.map((section) => (
+            {[...SECTIONS, EMAILS].map((section) => (
               <li key={section.href}>
                 <NavLink
                   href={section.href}

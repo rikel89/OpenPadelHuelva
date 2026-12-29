@@ -180,3 +180,7 @@ begin
       v_consolation_semis[(i + 1) / 2], case when i % 2 = 1 then 1 else 2 end);
   end loop;
 end $$;
+
+-- Los datos de demostración no son avisos: que no llegue un correo por cada pareja ficticia.
+set constraints all immediate;
+delete from public.email_messages;

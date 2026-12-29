@@ -6,6 +6,7 @@ import type { Json } from "@/lib/supabase/database.types";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { requireAdmin } from "@/modules/auth/session";
+import { sendEmailsAfterResponse } from "@/modules/notifications/dispatch";
 import { formError, invalidForm, type FormState } from "@/modules/tournaments/form-state";
 import { competitionRulesSchema } from "./rules";
 import { conflictKey, reviewChanges } from "./schedule";
@@ -83,6 +84,7 @@ export async function saveSchedule(tournamentId: string, _: FormState, formData:
     return formError("Una de las pistas ya no está disponible. Recarga la página.");
   }
   if (error) return failed("saveSchedule", error);
+  sendEmailsAfterResponse();
   revalidatePath("/", "layout");
   return { status: "saved" };
 }

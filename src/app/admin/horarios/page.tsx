@@ -218,7 +218,7 @@ function AssignView({
           <p className="mb-5 max-w-prose text-sm text-muted-foreground">
             {category.isDraft
               ? "El cuadro es un borrador: las horas se verán en la web cuando lo publiques."
-              : "Al guardar, las horas se ven en la web y en el área de cada jugador."}
+              : "Al guardar, las horas se ven en la web y se avisa por correo a quienes les cambie la hora o la pista."}
           </p>
           {planner.minutes !== undefined && (
             <ScheduleForm

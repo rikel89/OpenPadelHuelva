@@ -20,6 +20,10 @@ export default function PrivacyPage() {
         Para frenar envíos masivos se guarda durante un día un código calculado a partir de la conexión desde
         la que se envía el formulario. No se guarda la dirección de internet.
       </p>
+      <p className="mt-3 leading-relaxed">
+        El correo se usa para entrar en la cuenta y para avisar de la inscripción, el cuadro, los partidos y las
+        cancelaciones. No se envía publicidad.
+      </p>
       <h2 className="title mt-10 text-3xl">Quién los ve</h2>
       <p className="mt-3 leading-relaxed">
         Los datos de contacto y la fecha de nacimiento solo los ven la organización y cada jugador en su cuenta.

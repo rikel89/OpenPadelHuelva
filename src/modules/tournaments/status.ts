@@ -27,7 +27,7 @@ const CHANGES: Record<TournamentStatus, StatusChange[]> = {
       to: "cancelled",
       label: "Cancelar torneo",
       effect:
-        "El torneo sale de la lista pública y no admite inscripciones. Las parejas ya inscritas y sus pagos no cambian, y no se avisa a nadie.",
+        "El torneo sale de la lista pública y no admite inscripciones. Las inscripciones y los pagos no cambian. Se avisa por correo a todos los inscritos.",
       confirm: true,
     },
   ],
@@ -47,7 +47,7 @@ const CHANGES: Record<TournamentStatus, StatusChange[]> = {
       to: "cancelled",
       label: "Cancelar torneo",
       effect:
-        "El torneo sale de la lista pública. Las parejas inscritas y sus pagos no cambian, y no se avisa a nadie.",
+        "El torneo sale de la lista pública. Las inscripciones y los pagos no cambian. Se avisa por correo a todos los inscritos.",
       confirm: true,
     },
   ],
@@ -59,7 +59,7 @@ const CHANGES: Record<TournamentStatus, StatusChange[]> = {
     { to: "finished", label: "Recuperar", effect: "El torneo vuelve a figurar como finalizado." },
   ],
   cancelled: [
-    { to: "published", label: "Reactivar", effect: "El torneo vuelve a la web pública." },
+    { to: "published", label: "Reactivar", effect: "El torneo vuelve a la web pública y se avisa a quienes recibieron la cancelación." },
     { to: "archived", label: "Archivar", effect: "El torneo se conserva como archivado." },
   ],
 };

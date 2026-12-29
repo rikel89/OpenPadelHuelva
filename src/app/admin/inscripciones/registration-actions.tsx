@@ -6,7 +6,7 @@ import { changeRegistration, type RegistrationOperation } from "@/modules/regist
 
 const CONFIRM: Partial<Record<RegistrationOperation, { question: string; yes: string }>> = {
   undoPayment: { question: "¿Anular el cobro?", yes: "Sí, anular" },
-  cancel: { question: "¿Cancelar y liberar su plaza?", yes: "Sí, cancelar" },
+  cancel: { question: "¿Cancelar, liberar su plaza y avisar a la pareja por correo?", yes: "Sí, cancelar" },
 };
 
 /** Cobro y cancelación de una inscripción confirmada. Anular y cancelar piden confirmación. */

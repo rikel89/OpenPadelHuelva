@@ -68,7 +68,7 @@ export default async function RegistrationPage({ params }: PageProps<"/inscripci
                 <Link href="/mi">Ir a mi competición</Link>
               </Button>
               <p className="mt-4 text-sm text-muted-foreground">
-                Si no podéis jugar o hay algún dato mal, avisad a la organización con la referencia.
+                Cada uno recibirá la confirmación en su correo. Si no podéis jugar o hay algún dato mal, avisad a la organización con la referencia.
               </p>
             </div>
           </>

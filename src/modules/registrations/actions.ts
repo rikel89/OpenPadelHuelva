@@ -8,6 +8,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getSessionUser } from "@/modules/auth/session";
 import { requireRules, resolveRules } from "@/modules/competition/rules";
 import { allowRequest } from "@/modules/limits/allow-request";
+import { sendEmailsAfterResponse } from "@/modules/notifications/dispatch";
 import { publicDisplayName, type PlayerInput } from "@/modules/players/schema";
 import { formError, invalidForm, type FormState } from "@/modules/tournaments/form-state";
 import { getTournamentBySlug } from "@/modules/tournaments/queries";
@@ -113,5 +114,6 @@ export async function registerPair(slug: string, _: FormState, formData: FormDat
     console.error("registerPair", result.error.code, result.error.message);
     return formError(FAILED);
   }
+  sendEmailsAfterResponse();
   redirect(`/inscripcion/${result.data}`);
 }

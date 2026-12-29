@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { requireAdmin } from "@/modules/auth/session";
+import { sendEmailsAfterResponse } from "@/modules/notifications/dispatch";
 import { formError, type FormState } from "@/modules/tournaments/form-state";
 
 const OPERATIONS = {
@@ -30,7 +31,10 @@ export async function changeRegistration(id: string, operation: RegistrationOper
   const supabase = await createClient();
   const { error } = await supabase.rpc(OPERATIONS[parsed.data.operation], { p_registration_id: parsed.data.id });
   revalidatePath("/", "layout");
-  if (!error) return { status: "saved" };
+  if (!error) {
+    sendEmailsAfterResponse();
+    return { status: "saved" };
+  }
   if (REJECTIONS[error.message]) return formError(REJECTIONS[error.message]);
   console.error("changeRegistration", operation, error.code, error.message);
   return formError("No se ha podido guardar. Vuelve a intentarlo en unos minutos.");

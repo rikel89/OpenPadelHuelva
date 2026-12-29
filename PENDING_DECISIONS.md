@@ -46,6 +46,12 @@ El cuadro real aportado tiene 8 parejas: quienes pierden en cuartos juegan las s
 - **Textos legales:** privacidad, normativa y condiciones de compra. `/privacidad` muestra un texto provisional que hay que sustituir antes de abrir inscripciones reales.
 - **Nombre público.** Ahora se muestra "Jesús R."; el cuadro real usa apellidos, como "Apellido - Apellido".
 
+## Avisos por correo
+
+- **Dirección de contacto.** Los correos dicen «avisa a la organización» sin indicar cómo. ¿A qué correo o teléfono?
+- **Recibo del pago.** Al anotar un cobro en el panel no se envía ningún correo. ¿Hace falta?
+- **Cambio de fechas o de sede.** Si cambian con parejas ya inscritas, no se avisa. ¿Debe hacerse?
+
 ## Visibilidad
 
 - ¿Los listados de parejas son públicos? `pairs_public`

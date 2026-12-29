@@ -43,7 +43,8 @@
 
 ## Fase 4. Cierre de la primera versión
 
-- [ ] Correos: confirmación, cuadro, siguiente partido, cambios y cancelaciones
+- [x] Correos: confirmación, cuadro, siguiente partido, cambios y cancelaciones, con su registro en el panel
+- [ ] Envío real de los correos: cuenta de Resend, dominio y tarea de reintentos
 - [x] Cuadros en PDF, uno o todos los del torneo, y compartirlos por WhatsApp
 - [x] Inscritos e información económica en Excel
 - [x] Historial deportivo del jugador y de cada una de sus parejas, en su área y en el panel

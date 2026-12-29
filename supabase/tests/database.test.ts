@@ -978,6 +978,271 @@ describe("cobros y cancelaciones desde el panel", () => {
   });
 });
 
+describe("avisos por correo", () => {
+  /** Torneo propio con ocho parejas y sus dos pistas. Fechas relativas: no caduca. */
+  const prepare = async () => {
+    const club = await one("insert into public.clubs (name, city) values ('Sede de prueba', 'Huelva') returning id");
+    const { rows: courts } = await db.query(
+      "insert into public.courts (club_id, name) select $1, 'Pista ' || n from generate_series(1, 2) n returning id",
+      [club],
+    );
+    const tournament = await one(
+      `insert into public.tournaments (slug, name, status, club_id, starts_on, ends_on)
+       values ('avisos', 'Avisos', 'published', $1, current_date + 10, current_date + 11) returning id`,
+      [club],
+    );
+    const tc = await one(
+      `insert into public.tournament_categories (tournament_id, category_id, capacity, price_cents)
+       select $1, id, 16, 4000 from public.categories where slug = 'quinta-masculina' returning id`,
+      [tournament],
+    );
+    const pairs: string[] = [];
+    for (let i = 0; i < 8; i++) pairs.push(await register(tc, [await player(), await player()]));
+    return { tournament, tc, pairs, courts: courts.map(({ id }) => id as string) };
+  };
+  /** Lo que ha quedado en la cola desde la última vez, y se da por enviado. */
+  const flush = async (tournament: string) => {
+    await checkDeferred();
+    await db.query("set constraints all deferred");
+    const { rows } = await db.query(
+      `update public.email_messages set status = 'sent' where tournament_id = $1 and status = 'pending'
+       returning kind, registration_id, player_id, payload`,
+      [tournament],
+    );
+    return rows as { kind: string; registration_id: string; player_id: string; payload: Record<string, never> }[];
+  };
+  const kinds = (rows: { kind: string }[]) => rows.map(({ kind }) => kind).sort();
+  const drawFor = async (tc: string, pairs: string[], publish = true) => {
+    const nodes = buildMatches(
+      pairs.map((registrationId, i) => ({ registrationId, position: i + 1 })) as Parameters<typeof buildMatches>[0],
+      { consolation: true, byeLosers: true },
+      randomUUID,
+    );
+    const states = resolveBracket(nodes, new Map());
+    const id = await one("select public.save_draft_draw($1, $2, 's', '{}', $3, $4, 'draw')", [
+      tc, ADMIN,
+      JSON.stringify(pairs.map((registration_id, i) => ({ registration_id, position: i + 1 }))),
+      JSON.stringify(states.map(toRow)),
+    ]);
+    if (publish) await db.query("select public.publish_draw($1, $2)", [id, ADMIN]);
+    return { id, nodes, states };
+  };
+  const setTime = (match: string, days: string | null, court: string | null = null) =>
+    db.query(
+      `update public.matches set scheduled_at = now() + $2::interval, court_id = $3,
+         status = case when $2 is null then 'pending' else 'scheduled' end::public.match_status where id = $1`,
+      [match, days, court],
+    );
+  const win = async (drawId: string, nodes: ReturnType<typeof buildMatches>, before: Map<string, MatchResult>, matchId: string, winner: "a" | "b") => {
+    const states = resolveBracket(nodes, before);
+    const match = states.find(({ node }) => node.id === matchId)!;
+    if (match.a.kind !== "pair" || match.b.kind !== "pair") throw new Error("Partido sin parejas");
+    const next = applyResult(nodes, before, matchId, {
+      pairA: match.a.id, pairB: match.b.id, winnerId: winner === "a" ? match.a.id : match.b.id,
+      outcome: "played", sets: [], loserContinues: true,
+    });
+    await db.query("select public.save_match_result($1, (select version from public.draws where id = $1), $2, $3, $4)", [
+      drawId, ADMIN, matchId, JSON.stringify(changedRows(states, next.states)),
+    ]);
+    return new Map(next.states.flatMap(({ node, result }) => (result ? [[node.id, result] as const] : [])));
+  };
+
+  it("avisa a los dos al confirmar y al cancelar, cada uno con el nombre del otro", async () => {
+    const { tournament, pairs } = await prepare();
+    const confirmed = await flush(tournament);
+    expect(confirmed).toHaveLength(16);
+    expect(new Set(kinds(confirmed))).toEqual(new Set(["registration_confirmed"]));
+    expect(confirmed[0].payload).toMatchObject({ partner: "Prueba P.", price_cents: 4000 });
+    expect(JSON.stringify(confirmed)).not.toContain("@example.com");
+    await db.query("update public.registrations set status = 'cancelled' where id = $1", [pairs[0]]);
+    expect(kinds(await flush(tournament))).toEqual(["registration_cancelled", "registration_cancelled"]);
+  });
+
+  it("si los datos no coinciden con el perfil, el compañero ve el nombre que escribió", async () => {
+    const { tournament, pairs } = await prepare();
+    await db.query(
+      `insert into public.registration_submissions (registration_id, slot, submitted, needs_review)
+       values ($1, 2, '{"display_name": "Escrito E."}', true)`,
+      [pairs[0]],
+    );
+    const rows = await flush(tournament);
+    const partners = rows.filter((row) => row.registration_id === pairs[0]).map(({ payload }) => payload.partner);
+    expect(partners.sort()).toEqual(["Escrito E.", "Prueba P."]);
+  });
+
+  it("un borrador no avisa; al publicar, cada jugador recibe el cuadro con su primer partido", async () => {
+    const { tournament, tc, pairs, courts } = await prepare();
+    await flush(tournament);
+    const draft = await drawFor(tc, pairs, false);
+    const first = draft.states.find(({ node }) => node.bracket === "main" && node.round === 1)!.node.id;
+    await setTime(first, "10 days", courts[0]);
+    expect(await flush(tournament)).toEqual([]);
+
+    await db.query("select public.publish_draw($1, $2)", [draft.id, ADMIN]);
+    const rows = await flush(tournament);
+    expect(rows).toHaveLength(16);
+    expect(rows.every(({ kind, payload }) => kind === "draw_published" && payload.replaces === (false as never))).toBe(true);
+    expect(rows.filter(({ payload }) => (payload.match as { court: string }).court === "Pista 1")).toHaveLength(4);
+    // La hora ya iba en el correo del cuadro: guardarla igual no avisa otra vez.
+    await db.query("update public.matches set version = version + 1 where id = $1", [first]);
+    expect(await flush(tournament)).toEqual([]);
+
+    await drawFor(tc, pairs);
+    const again = await flush(tournament);
+    expect(again).toHaveLength(16);
+    expect(again.every(({ payload }) => payload.replaces === (true as never))).toBe(true);
+  });
+
+  it("avisa de la hora, de los cambios y de quedarse sin ella, solo a quien juega", async () => {
+    const { tournament, tc, pairs, courts } = await prepare();
+    const { states } = await drawFor(tc, pairs);
+    const [first] = states.filter(({ node }) => node.bracket === "main" && node.round === 1).map(({ node }) => node.id);
+    const final = states.find(({ node }) => node.bracket === "main" && node.round === 3)!.node.id;
+    await flush(tournament);
+
+    await setTime(first, "10 days", courts[0]);
+    // La final aún no tiene parejas.
+    await setTime(final, "11 days", courts[0]);
+    const scheduled = await flush(tournament);
+    expect(kinds(scheduled)).toEqual(Array(4).fill("match_scheduled"));
+    expect(scheduled[0].payload.match).toMatchObject({ court: "Pista 1", rival: "Prueba P. / Prueba P." });
+
+    await setTime(first, "10 days", courts[1]);
+    const changed = await flush(tournament);
+    expect(kinds(changed)).toEqual(Array(4).fill("match_changed"));
+    expect(changed[0].payload.previous).toMatchObject({ court: "Pista 1" });
+
+    await setTime(first, null);
+    expect(kinds(await flush(tournament))).toEqual(Array(4).fill("match_unscheduled"));
+    await setTime(first, "10 days", courts[1]);
+    expect(kinds(await flush(tournament))).toEqual(Array(4).fill("match_scheduled"));
+    // Anotar a posteriori una hora ya pasada no interesa a nadie.
+    await setTime(first, "-1 hour", courts[1]);
+    expect(await flush(tournament)).toEqual([]);
+  });
+
+  it("si cambia dos veces antes de enviarse, solo sale lo último; si vuelve a lo dicho, nada", async () => {
+    const { tournament, tc, pairs } = await prepare();
+    const { states } = await drawFor(tc, pairs);
+    const first = states.find(({ node }) => node.bracket === "main" && node.round === 1)!.node.id;
+    await setTime(first, "10 days");
+    await flush(tournament);
+
+    await setTime(first, "9 days");
+    await checkDeferred();
+    await setTime(first, "8 days");
+    const rows = await flush(tournament);
+    expect(kinds(rows)).toEqual(Array(4).fill("match_changed"));
+    expect(new Date(rows[0].payload.previous["at"]).getTime() - new Date(rows[0].payload.match["at"]).getTime())
+      .toBe(2 * 86_400_000);
+
+    await setTime(first, "7 days");
+    await checkDeferred();
+    await setTime(first, "8 days");
+    expect(await flush(tournament)).toEqual([]);
+  });
+
+  it("un resultado avisa del siguiente partido a ganadores y perdedores; una corrección lo deshace", async () => {
+    const { tournament, tc, pairs } = await prepare();
+    const { id, nodes, states } = await drawFor(tc, pairs);
+    const first = states.find(({ node }) => node.bracket === "main" && node.round === 1)!.node;
+    await setTime(first.winnerTo!.matchId, "10 days");
+    await flush(tournament);
+
+    const results = await win(id, nodes, new Map(), first.id, "a");
+    const winners = await flush(tournament);
+    // La consolación aún no tiene hora: a quien pierde no hay nada que decirle todavía.
+    expect(kinds(winners)).toEqual(["match_scheduled", "match_scheduled"]);
+    expect(winners[0].payload.match).toMatchObject({ round: 2, rival: null });
+    await setTime(first.loserTo!.matchId, "9 days");
+    const losers = await flush(tournament);
+    expect(kinds(losers)).toEqual(["match_scheduled", "match_scheduled"]);
+    expect(losers[0].registration_id).not.toBe(winners[0].registration_id);
+
+    await win(id, nodes, results, first.id, "b");
+    expect(kinds(await flush(tournament))).toEqual([
+      ...Array(4).fill("match_removed"), ...Array(4).fill("match_scheduled"),
+    ]);
+  });
+
+  it("cancelar el torneo avisa una vez a cada jugador, descarta lo pendiente y reactivarlo lo desmiente", async () => {
+    const { tournament, tc, pairs } = await prepare();
+    await flush(tournament);
+    await drawFor(tc, pairs);
+    await checkDeferred();
+    await db.query("update public.tournaments set status = 'cancelled' where id = $1", [tournament]);
+    expect(kinds(await flush(tournament))).toEqual(Array(16).fill("tournament_cancelled"));
+    await db.query("update public.tournaments set status = 'published' where id = $1", [tournament]);
+    expect(kinds(await flush(tournament))).toEqual(Array(16).fill("tournament_reactivated"));
+  });
+
+  it("un torneo ya terminado no avisa a nadie", async () => {
+    const { tournament, pairs } = await prepare();
+    await flush(tournament);
+    await db.query(
+      "update public.tournaments set starts_on = current_date - 5, ends_on = current_date - 4 where id = $1",
+      [tournament],
+    );
+    await db.query("update public.registrations set status = 'cancelled' where id = $1", [pairs[0]]);
+    await db.query("update public.tournaments set status = 'cancelled' where id = $1", [tournament]);
+    expect(await flush(tournament)).toEqual([]);
+  });
+
+  it("la cola reserva, reintenta más tarde, abandona al sexto fallo y no envía lo caducado", async () => {
+    await db.query("delete from public.email_messages");
+    const { tournament, pairs } = await prepare();
+    await checkDeferred();
+    await db.query("delete from public.email_messages where registration_id <> $1", [pairs[0]]);
+    const claim = async () => (await db.query("select * from public.claim_email()")).rows[0];
+    const [one1, two] = [await claim(), await claim()];
+    expect(one1).toMatchObject({ kind: "registration_confirmed", first_name: "Prueba" });
+    expect(one1.email).toContain("@example.com");
+    expect(two.id).not.toBe(one1.id);
+    expect(await claim()).toBeUndefined();
+
+    const finish = (id: string, result: string) => db.query("select public.finish_email($1, $2, 'x')", [id, result]);
+    const state = (id: string) => one("select status from public.email_messages where id = $1", [id]);
+    await finish(one1.id, "sent");
+    expect(await state(one1.id)).toBe("sent");
+    for (let attempt = 1; attempt <= 6; attempt++) {
+      await finish(two.id, "retry");
+      expect(await state(two.id)).toBe(attempt < 6 ? "pending" : "failed");
+      expect(await claim()).toBeUndefined();
+      await db.query("update public.email_messages set next_attempt_at = now() where id = $1", [two.id]);
+      if (attempt < 6) expect((await claim()).id).toBe(two.id);
+    }
+
+    await db.query("savepoint s");
+    await actAs(ADMIN);
+    await db.query("select public.retry_emails($1)", [tournament]);
+    await db.query("reset role");
+    expect(await state(two.id)).toBe("pending");
+    await db.query("update public.email_messages set expires_at = now() where id = $1", [two.id]);
+    expect(await claim()).toBeUndefined();
+    expect(await state(two.id)).toBe("skipped");
+  });
+
+  it("solo el servidor envía y solo la administración ve los avisos", async () => {
+    const { tournament } = await prepare();
+    await checkDeferred();
+    await actAs(JUGADOR);
+    expect(await count("select 1 from public.email_messages")).toBe(0);
+    for (const [sql, message] of [
+      ["select * from public.claim_email()", "permission denied"],
+      ["select public.finish_email(gen_random_uuid(), 'sent')", "permission denied"],
+      [`select public.retry_emails('${tournament}')`, "not_admin"],
+      ["update public.email_messages set status = 'sent'", "permission denied"],
+    ]) {
+      await db.query("savepoint s");
+      await expect(db.query(sql)).rejects.toThrow(message);
+      await db.query("rollback to s");
+    }
+    await db.query("reset role");
+    await actAs(ADMIN);
+    expect(await count("select 1 from public.email_messages where tournament_id = $1", [tournament])).toBe(16);
+  });
+});
+
 describe("límite de envíos", () => {
   const allow = (client: string, action = "registration") =>
     one<boolean>("select public.allow_request($1, $2, 2, 3)", [action, client]);
@@ -1031,6 +1296,7 @@ describe("permisos (RLS)", () => {
   const privateTables = [
     "staff_members", "players", "player_private", "registrations", "registration_players",
     "registration_submissions", "registration_consents", "payments", "stripe_events", "audit_log",
+    "email_messages",
   ];
 
   it.each(privateTables)("una visita anónima no puede leer %s", async (table) => {

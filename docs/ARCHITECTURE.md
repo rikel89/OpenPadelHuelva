@@ -6,7 +6,7 @@ Una sola aplicación Next.js (App Router) sobre Supabase. Sin microservicios ni 
 src/
   app/            Rutas: (publica), acceso, auth/confirm, mi (jugador), admin
   components/     brand (logotipo y pista), ui (shadcn), piezas compartidas
-  modules/        Dominio: auth, tournaments, registrations, players, competition, exports, limits, admin
+  modules/        Dominio: auth, tournaments, registrations, players, competition, exports, limits, notifications, admin
   lib/            Supabase, entorno, fechas, dinero
 assets/fonts/     Tipografías de los PDF, recortadas a los caracteres latinos (licencia OFL)
 supabase/         Migraciones, datos de demostración, plantilla de correo y pruebas SQL
@@ -42,6 +42,7 @@ erDiagram
   draws ||--|{ matches : contiene
   matches ||--o{ match_sets : puntua
   courts ||--o{ matches : aloja
+  players ||--o{ email_messages : recibe
 ```
 
 Además: `staff_members` (permisos), `stripe_events` (sin uso, para el pago en línea) y `audit_log` (cambios relevantes).
@@ -83,6 +84,14 @@ El servidor guarda lo calculado con `save_draft_draw`, `publish_draw` y `save_ma
 - **Cuadros en PDF:** `/torneos/[slug]/cuadros/pdf` los dibuja en el servidor con pdfkit y los mismos permisos que la web, así que solo llevan los nombres públicos. `bracket-layout.ts` calcula la posición de cada partido y `bracket-pdf.ts` la dibuja. Los sitios por decidir quedan en blanco para poder escribirlos a mano.
 - **Listados en Excel:** solo administración. El de inscritos lleva datos de contacto; el de cobros, no.
 - **Historial:** `modules/players/history.ts` lo calcula a partir de los resultados cada vez que se consulta. No se guarda, así que una corrección en el cuadro también lo corrige. Cuando haya sustituciones habrá que repartir los partidos entre quien salió y quien entró.
+
+## Avisos por correo
+
+- **Cola en la base de datos.** Los triggers de `20261229020000_player_emails.sql` escriben cada aviso en `email_messages` dentro de la transacción del cambio. Da igual desde dónde se haga: si se guarda, hay aviso.
+- **Sin repeticiones.** Cada aviso de partido guarda la hora y la pista que comunica. Al cambiar un partido se comparan con lo último que se dijo a cada jugador, y solo se avisa de la diferencia. Los de una hora ya pasada no se envían, ni los de cuadros en borrador.
+- **Envío.** `modules/notifications/dispatch.ts` vacía la cola después de responder a quien hizo el cambio. Un fallo pasajero se reintenta hasta seis veces, cada vez más tarde, en el siguiente envío. El identificador del aviso evita que Resend lo mande dos veces.
+- **Local.** Si Supabase está en el propio ordenador, `transport.ts` usa siempre su buzón de pruebas, aunque haya clave de Resend.
+- **Privacidad.** El contenido solo lleva los nombres públicos, y la dirección se lee al enviar. Los nombres se limpian para que nadie cuele un enlace al inscribir a otra persona.
 
 ## Diseño
 

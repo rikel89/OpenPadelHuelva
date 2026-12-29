@@ -7,6 +7,7 @@ import type { Json } from "@/lib/supabase/database.types";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { requireAdmin } from "@/modules/auth/session";
+import { sendEmailsAfterResponse } from "@/modules/notifications/dispatch";
 import { formError, invalidForm, type FormState } from "@/modules/tournaments/form-state";
 import { applyResult, resolveBracket } from "./bracket";
 import { buildMatches, drawEntries, swapEntries, type Entry } from "./draw";
@@ -31,7 +32,11 @@ const REJECTIONS: Record<string, string> = {
 function finish(action: string, error: { code: string; message: string } | null): FormState {
   // También al rechazar: la pantalla puede estar mostrando algo que ya no es así.
   revalidatePath("/", "layout");
-  if (!error) return { status: "saved" };
+  if (!error) {
+    // Publicar o anotar un resultado puede haber dejado avisos en la cola.
+    sendEmailsAfterResponse();
+    return { status: "saved" };
+  }
   const known = REJECTIONS[error.message];
   if (!known) console.error(action, error.code, error.message);
   return formError(known ?? FAILED);

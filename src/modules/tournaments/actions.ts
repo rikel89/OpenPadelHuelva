@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { requireAdmin } from "@/modules/auth/session";
+import { sendEmailsAfterResponse } from "@/modules/notifications/dispatch";
 import { formError, invalidForm, type FormState } from "./form-state";
 import {
   catalogCategorySchema,
@@ -206,6 +207,7 @@ export async function changeTournamentStatus(
   if (error) return failed("changeTournamentStatus", error);
   refreshPages();
   if (data.length === 0) return formError("El estado ya había cambiado. Revisa el actual.");
+  sendEmailsAfterResponse();
   return { status: "saved" };
 }
 
