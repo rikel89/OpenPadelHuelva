@@ -147,7 +147,6 @@
 }
 
 .headInner {
-  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1182,7 +1181,8 @@ a.chip small {
   color: var(--l-lime);
 }
 
-@media (max-width: 1050px) {
+/* Los enlaces van en una línea. Con el de administración, en una tableta no caben y ocupan dos. */
+@media (max-width: 1199px) {
   .headInner {
     gap: 14px;
   }
@@ -1192,15 +1192,25 @@ a.chip small {
   }
   .nav {
     gap: 17px;
+    font-size: 0.82rem;
+  }
+}
+
+@media (min-width: 768px) {
+  .nav:not(:has(a:nth-child(5))) a {
+    white-space: nowrap;
+  }
+}
+
+@media (min-width: 1001px) {
+  .nav a {
+    white-space: nowrap;
   }
 }
 
 @media (max-width: 1000px) {
   .wrap {
     width: calc(100% - 56px);
-  }
-  .nav {
-    font-size: 0.82rem;
   }
   .section {
     padding: 76px 0;
@@ -1244,7 +1254,7 @@ a.chip small {
   }
 }
 
-@media (min-width: 701px) and (max-width: 840px) {
+@media (max-width: 900px) {
   .brand {
     width: 176px;
     height: 60px;
@@ -1259,23 +1269,10 @@ a.chip small {
   }
 }
 
-@media (max-width: 700px) {
+/* Cabecera de móvil. */
+@media (max-width: 767px) {
   :global(html):has(.landing) {
     scroll-padding-top: 80px;
-  }
-  .wrap {
-    width: calc(100% - 36px);
-  }
-  .section {
-    padding: 57px 0;
-  }
-  .sectionHead {
-    display: block;
-    margin-bottom: 25px;
-  }
-  .sectionHead > p {
-    margin-top: 17px;
-    font-size: 1rem;
   }
   .headInner {
     height: 74px;
@@ -1286,6 +1283,7 @@ a.chip small {
   }
   .header .btn {
     flex-shrink: 0;
+    margin-left: auto;
     min-height: 40px;
     padding: 7px 12px;
     font-size: 0.76rem;
@@ -1302,8 +1300,8 @@ a.chip small {
   .nav {
     position: absolute;
     top: 100%;
-    right: -18px;
-    left: -18px;
+    right: 0;
+    left: 0;
     display: none;
     flex-direction: column;
     padding: 17px 22px;
@@ -1313,6 +1311,23 @@ a.chip small {
   }
   .navOpen {
     display: flex;
+  }
+}
+
+@media (max-width: 700px) {
+  .wrap {
+    width: calc(100% - 36px);
+  }
+  .section {
+    padding: 57px 0;
+  }
+  .sectionHead {
+    display: block;
+    margin-bottom: 25px;
+  }
+  .sectionHead > p {
+    margin-top: 17px;
+    font-size: 1rem;
   }
   .hero {
     align-items: end;
