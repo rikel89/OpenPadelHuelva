@@ -17,7 +17,7 @@ export default async function AccessPage({ searchParams }: PageProps<"/acceso">)
   return (
     <CourtSurface className="flex min-h-dvh flex-col">
       <header className="px-4 py-5 md:px-6">
-        <Link href="/" aria-label="Open Pádel Tour, inicio">
+        <Link href="/" aria-label="Open Pádel Huelva, inicio">
           <Logo />
         </Link>
       </header>

@@ -41,7 +41,7 @@ export function getTransport(env: Env = process.env): Transport | null {
       name: "local",
       send: async ({ to, subject, text, html }) => {
         const response = await post(`http://${hostname}:54324/api/v1/send`, {
-          From: { Name: "Open Pádel Tour", Email: "avisos@openpadel.test" },
+          From: { Name: "Open Pádel Huelva", Email: "avisos@openpadel.test" },
           To: [{ Email: to }],
           Subject: subject,
           Text: text,

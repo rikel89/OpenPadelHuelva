@@ -288,7 +288,7 @@ export function renderEmail(
       <tr>
         <td align="center" style="padding:32px 16px">
           <table role="presentation" width="100%" style="max-width:480px;background:#FFFFFF" cellpadding="0" cellspacing="0">
-            <tr><td style="background:#003D91;border-bottom:4px solid #CCFF00;padding:24px;color:#FFFFFF;font-size:20px;font-weight:700">Open Pádel Tour</td></tr>
+            <tr><td style="background:#003D91;border-bottom:4px solid #CCFF00;padding:24px;color:#FFFFFF;font-size:20px;font-weight:700">Open Pádel Huelva</td></tr>
             <tr>
               <td style="padding:24px;font-size:16px;line-height:1.5">
                 <h1 style="margin:0 0 16px;font-size:26px;line-height:1.2">${escapeHtml(title)}</h1>
