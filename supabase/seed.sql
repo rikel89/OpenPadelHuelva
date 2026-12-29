@@ -44,13 +44,13 @@ insert into public.tournaments (
   ('70000000-0000-4000-8000-000000000001', 'torneo-de-enero', 'Torneo de Enero',
    'Dos días de competición por parejas en Huelva, con seis categorías.',
    'published', 'c0000000-0000-4000-8000-000000000001', '2027-01-23', '2027-01-24',
-   '2026-12-20 10:00 Europe/Madrid', '2027-01-20 22:00 Europe/Madrid', null, true),
+   '2026-12-20 10:00 Europe/Madrid', '2027-01-20 22:00 Europe/Madrid', true, true),
   ('70000000-0000-4000-8000-000000000002', 'torneo-de-primavera', 'Torneo de Primavera',
    'Segunda cita del circuito.',
    'published', 'c0000000-0000-4000-8000-000000000001', '2027-04-10', '2027-04-11',
-   '2027-03-01 10:00 Europe/Madrid', '2027-04-07 22:00 Europe/Madrid', null, true),
+   '2027-03-01 10:00 Europe/Madrid', '2027-04-07 22:00 Europe/Madrid', true, true),
   ('70000000-0000-4000-8000-000000000003', 'torneo-de-verano', 'Torneo de Verano', null,
-   'draft', null, '2027-07-03', '2027-07-04', null, null, null, true);
+   'draft', null, '2027-07-03', '2027-07-04', null, null, true, true);
 
 update public.tournaments
    set regulations = 'Texto de ejemplo. La normativa real la redactará la organización.'
@@ -115,7 +115,7 @@ begin
           then v_male[v_n % 16 + 1] else v_female[v_n % 16 + 1] end;
         v_surname := v_last[(v_n * 7) % 19 + 1];
         insert into public.players (display_name)
-        values (v_first || ' ' || left(v_surname, 1) || '.') returning id into v_player;
+        values (v_first || ' ' || v_surname) returning id into v_player;
         insert into public.player_private
           (player_id, first_name, last_name, email, phone, birth_date)
         values (v_player, v_first, v_surname,

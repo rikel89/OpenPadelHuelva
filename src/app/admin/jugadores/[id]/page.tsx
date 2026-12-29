@@ -18,7 +18,7 @@ export default async function AdminPlayerPage({ params }: PageProps<"/admin/juga
   const { id } = await params;
   const player = z.uuid().safeParse(id).success ? await getPlayer(id) : null;
   if (!player) notFound();
-  const [history, reviews] = await Promise.all([getPlayerHistory(id), listPlayerReviews(player)]);
+  const [{ entries: history }, reviews] = await Promise.all([getPlayerHistory(id), listPlayerReviews(player)]);
   const values = {
     firstName: player.first_name,
     lastName: player.last_name,
@@ -69,7 +69,7 @@ export default async function AdminPlayerPage({ params }: PageProps<"/admin/juga
       )}
       <h2 className="title mb-4 text-3xl">Historial</h2>
       {history.length > 0 ? (
-        <PlayerHistoryView history={history} />
+        <PlayerHistoryView history={history} basePath="/admin/jugadores" />
       ) : (
         <EmptyState
           title="Sin historial"

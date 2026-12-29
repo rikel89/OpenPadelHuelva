@@ -2,11 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CourtSurface } from "@/components/brand/court-surface";
+import { PairList } from "@/components/pair-list";
 import { PrizeList } from "@/components/prize-list";
 import { SponsorList } from "@/components/sponsor-list";
 import { TournamentMeta } from "@/components/tournament-meta";
 import { TournamentPoster } from "@/components/tournament-poster";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { requireUser } from "@/modules/auth/session";
@@ -91,14 +91,7 @@ export default async function MyTournamentPage({ params }: PageProps<"/mi/torneo
                   {entry.pairs.length === 1 ? "1 inscrita" : `${entry.pairs.length} inscritas`}
                 </p>
               </div>
-              <ol className="mt-4 divide-y border-y">
-                {entry.pairs.map((pair) => (
-                  <li key={pair.id} className="flex items-center justify-between gap-3 py-2.5">
-                    <span className={cn("min-w-0", pair.id === entry.id && "font-semibold")}>{pair.name}</span>
-                    {pair.id === entry.id && <Badge variant="info">Tu pareja</Badge>}
-                  </li>
-                ))}
-              </ol>
+              <PairList className="mt-4" pairs={entry.pairs} mine={entry.id} />
               {hasDraw(entry.categoryId) && (
                 <div className="mt-5 flex flex-wrap gap-3">
                   <Button asChild variant="outline">

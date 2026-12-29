@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import type { MatchState } from "@/modules/competition/bracket";
 import { getDraw } from "@/modules/competition/queries";
 import { matchTitle, pairPath, slotText } from "@/modules/competition/view";
-import { getTournamentBySlug, getVisiblePairs, listVisiblePairs } from "@/modules/tournaments/queries";
+import { getTournamentBySlug, getVisiblePairs, listConfirmedPairs } from "@/modules/tournaments/queries";
 
 export async function getMyPlayer(userId: string) {
   const supabase = await createClient();
@@ -93,16 +93,7 @@ export async function getMyTournament(playerId: string, slug: string) {
   const tournament = await getTournamentBySlug(slug);
   if (!tournament) return null;
 
-  const pairs = await listVisiblePairs(tournament.id);
-  // La base de datos también muestra a cada cual sus inscripciones canceladas, y a administración todas.
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("registrations")
-    .select("id, tournament_categories!inner (tournament_id)")
-    .eq("tournament_categories.tournament_id", tournament.id)
-    .neq("status", "confirmed");
-  if (error) throw new Error("No se han podido cargar las parejas", { cause: error });
-  const notPlaying = new Set(data.map(({ id }) => id));
+  const pairs = await listConfirmedPairs(tournament.id, true);
 
   return {
     tournament,
@@ -112,11 +103,7 @@ export async function getMyTournament(playerId: string, slug: string) {
       category: registration.tournament_categories.categories,
       pair: pairs.find(({ id }) => id === registration.id)?.name ?? "Pareja sin nombre visible",
       reference: registration.reference,
-      pairs: pairs
-        .filter(
-          (pair) => pair.categoryId === registration.tournament_categories.id && !notPlaying.has(pair.id),
-        )
-        .sort((a, b) => a.name.localeCompare(b.name, "es")),
+      pairs: pairs.filter(({ categoryId }) => categoryId === registration.tournament_categories.id),
     })),
   };
 }

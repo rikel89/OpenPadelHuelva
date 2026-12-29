@@ -43,10 +43,6 @@ export const submittedPlayerSchema = z.object({
   display_name: z.string(),
 });
 
-/** Nombre que se muestra a otras personas: "Jesús Romero" pasa a "Jesús R." */
-export function publicDisplayName(firstName: string, lastName: string): string {
-  const initial = [...lastName.trim()][0];
-  return initial
-    ? `${firstName.trim()} ${initial.toLocaleUpperCase("es")}.`
-    : firstName.trim();
-}
+/** Nombre que se muestra a otras personas, con apellidos. */
+export const publicDisplayName = (firstName: string, lastName: string): string =>
+  `${firstName} ${lastName}`.trim().replace(/\s+/g, " ");

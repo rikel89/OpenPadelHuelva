@@ -35,7 +35,7 @@ const one = async (sql: string, params: unknown[] = []) =>
   Object.values((await query(sql, params)).rows[0] ?? {})[0] as string;
 
 const people = Array.from({ length: PLAYERS }, (_, n) => ({
-  first_name: `Nombre${n}`, last_name: `Apellido${n % 700} Segundo${n % 90}`, display_name: `Nombre${n} A.`,
+  first_name: `Nombre${n}`, last_name: `Apellido${n % 700} Segundo${n % 90}`, display_name: `Nombre${n} Apellido${n % 700} Segundo${n % 90}`,
   email: `carga${n}@carga.openpadel.test`, phone: `+34611${String(n).padStart(6, "0")}`, birth_date: "1990-05-10",
 }));
 

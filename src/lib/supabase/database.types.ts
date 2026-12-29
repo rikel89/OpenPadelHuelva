@@ -515,14 +515,14 @@ isOneToOne: false
                   ]
                 },"tournaments": {
                   Row: {
-                    "club_id": string | null,"created_at": string,"description": string | null,"draws_public": boolean,"ends_on": string,"hold_minutes": number,"id": string,"name": string,"pairs_public": boolean | null,"poster_id": string | null,"registration_closes_at": string | null,"registration_opens_at": string | null,"regulations": string | null,"rules": NonNullable<Json>,"schedule_version": number,"slug": string,"starts_on": string,"status": Database["public"]['Enums']["tournament_status"],"updated_at": string
+                    "club_id": string | null,"created_at": string,"description": string | null,"draws_public": boolean,"ends_on": string,"hold_minutes": number,"id": string,"name": string,"pairs_public": boolean,"poster_id": string | null,"registration_closes_at": string | null,"registration_opens_at": string | null,"regulations": string | null,"rules": NonNullable<Json>,"schedule_version": number,"slug": string,"starts_on": string,"status": Database["public"]['Enums']["tournament_status"],"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "club_id"?: string | null,"created_at"?: string,"description"?: string | null,"draws_public"?: boolean,"ends_on": string,"hold_minutes"?: number,"id"?: string,"name": string,"pairs_public"?: boolean | null,"poster_id"?: string | null,"registration_closes_at"?: string | null,"registration_opens_at"?: string | null,"regulations"?: string | null,"rules"?: NonNullable<Json>,"schedule_version"?: number,"slug": string,"starts_on": string,"status"?: Database["public"]['Enums']["tournament_status"],"updated_at"?: string
+                    "club_id"?: string | null,"created_at"?: string,"description"?: string | null,"draws_public"?: boolean,"ends_on": string,"hold_minutes"?: number,"id"?: string,"name": string,"pairs_public"?: boolean,"poster_id"?: string | null,"registration_closes_at"?: string | null,"registration_opens_at"?: string | null,"regulations"?: string | null,"rules"?: NonNullable<Json>,"schedule_version"?: number,"slug": string,"starts_on": string,"status"?: Database["public"]['Enums']["tournament_status"],"updated_at"?: string
                   }
                   Update: {
-                    "club_id"?: string | null,"created_at"?: string,"description"?: string | null,"draws_public"?: boolean,"ends_on"?: string,"hold_minutes"?: number,"id"?: string,"name"?: string,"pairs_public"?: boolean | null,"poster_id"?: string | null,"registration_closes_at"?: string | null,"registration_opens_at"?: string | null,"regulations"?: string | null,"rules"?: NonNullable<Json>,"schedule_version"?: number,"slug"?: string,"starts_on"?: string,"status"?: Database["public"]['Enums']["tournament_status"],"updated_at"?: string
+                    "club_id"?: string | null,"created_at"?: string,"description"?: string | null,"draws_public"?: boolean,"ends_on"?: string,"hold_minutes"?: number,"id"?: string,"name"?: string,"pairs_public"?: boolean,"poster_id"?: string | null,"registration_closes_at"?: string | null,"registration_opens_at"?: string | null,"regulations"?: string | null,"rules"?: NonNullable<Json>,"schedule_version"?: number,"slug"?: string,"starts_on"?: string,"status"?: Database["public"]['Enums']["tournament_status"],"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -570,6 +570,16 @@ isOneToOne: true
                            },
 "finish_email":
 { Args: { "p_error"?: string,"p_id": string,"p_result": string }; Returns: undefined
+                           },
+"pair_players":
+{ Args: { "p_tournament_id": string }; Returns: {
+              "player_id": string,"registration_id": string,"slot": number
+            }[]
+                           },
+"player_entries":
+{ Args: { "p_player_id": string }; Returns: {
+              "category_name": string,"category_slug": string,"ends_on": string,"partner_id": string,"partner_slot": number,"player_name": string,"registration_id": string,"starts_on": string,"tournament_id": string,"tournament_name": string,"tournament_slug": string,"tournament_status": Database["public"]['Enums']["tournament_status"]
+            }[]
                            },
 "publish_draw":
 { Args: { "p_actor_id": string,"p_draw_id": string }; Returns: undefined

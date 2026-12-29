@@ -57,6 +57,10 @@ const MIN_ROW = 52;
 // Con el día y la pista en líneas distintas, el partido es más alto.
 const MIN_TALL_ROW = 66;
 const DETAIL_LINE = 8;
+/** Letra más pequeña con la que se lee bien un nombre. La hoja crece para no bajar de ella. */
+const NAME_SIZE = 6.5;
+// Un nombre larguísimo no encoge todo el cuadro: a partir de aquí se recorta.
+const MAX_COLUMN = 140;
 
 type Doc = InstanceType<typeof PDFDocument>;
 
@@ -95,17 +99,23 @@ export async function renderBracketPdf(input: BracketPdfInput): Promise<Buffer> 
 function drawPage(doc: Doc, input: BracketPdfInput, page: BracketPage) {
   const layout = layoutBracket(page.states);
   const narrowest = Math.max(MIN_COLUMN, (A4.width - 2 * MARGIN) / layout.columns.length) - 2 * GAP;
+  const longestName = widestPlayer(doc, page.states, input.pairs);
+  // Con apellidos, el marcador no suele caber al lado de los nombres: entonces va debajo, en todo el cuadro.
+  const scoreBelow = page.states.some(
+    ({ result }) => result && result.sets.length > 0 && longestName > nameWidth(narrowest, result.sets.length),
+  );
+  const minColumn = Math.max(MIN_COLUMN, Math.min(MAX_COLUMN, longestName + CARD_PADDING + 1 + 2 * GAP));
   // Solo la primera ronda va tan junta que necesita más hoja: las demás tienen el doble de sitio o más.
   const isTall = page.states.some(
     (match) =>
       match.node.bracket === "main" &&
       match.node.round === 1 &&
-      detailLines(doc, match, narrowest, page.schedule.get(match.node.id)).length > 1,
+      (scoreBelow || detailLines(doc, match, narrowest, false, page.schedule.get(match.node.id)).length > 1),
   );
   // Un cuadro que no cabe en un A4 usa una hoja mayor de la misma proporción: al imprimir se ajusta.
   const scale = Math.max(
     1,
-    (layout.columns.length * MIN_COLUMN) / (A4.width - 2 * MARGIN),
+    (layout.columns.length * minColumn) / (A4.width - 2 * MARGIN),
     (layout.rows * (isTall ? MIN_TALL_ROW : MIN_ROW)) / (A4.height - HEADER - TITLES - FOOTER - 12),
   );
   const width = A4.width * scale;
@@ -156,7 +166,7 @@ function drawPage(doc: Doc, input: BracketPdfInput, page: BracketPage) {
 
   const cardWidth = columnWidth - 2 * GAP;
   for (const { match, column, y: row } of layout.matches) {
-    drawMatch(doc, match, x(column) + GAP, y(row), cardWidth, input.pairs, page.schedule.get(match.node.id));
+    drawMatch(doc, match, x(column) + GAP, y(row), cardWidth, input.pairs, scoreBelow, page.schedule.get(match.node.id));
   }
   for (const { column, y: row, winnerId } of layout.champions) {
     const boxHeight = 30;
@@ -215,6 +225,7 @@ function drawMatch(
   middle: number,
   width: number,
   pairs: Map<string, string>,
+  scoreBelow: boolean,
   time?: { at: string | null; court: string | null },
 ) {
   const { result, status, winnerId } = match;
@@ -231,9 +242,9 @@ function drawMatch(
     return;
   }
 
-  const sets = result?.sets ?? [];
-  const setWidth = sets.length > 0 && width < 100 ? 8.5 : 11;
-  const textWidth = width - 11 - sets.length * setWidth;
+  const sets = scoreBelow ? [] : (result?.sets ?? []);
+  const setWidth = setWidthFor(width);
+  const textWidth = nameWidth(width, sets.length);
   const rows = ([match.a, match.b] as const).map((slot: SlotState) => {
     const won = slot.kind === "pair" && slot.id === winnerId;
     // Los sitios por decidir quedan en blanco: se pueden escribir a mano en el cuadro impreso.
@@ -241,7 +252,7 @@ function drawMatch(
     const text = nameLines(doc, label, won ? "bold" : "text", textWidth);
     return { won, text, isPair: slot.kind === "pair", height: text.lines.length * LINE + 4 };
   });
-  const details = detailLines(doc, match, width, time);
+  const details = detailLines(doc, match, width, scoreBelow, time);
   const detailsHeight = details.length > 0 ? details.length * DETAIL_LINE + 3 : 0;
   const height = rows[0].height + rows[1].height + detailsHeight;
   const top = middle - height / 2;
@@ -275,14 +286,36 @@ function drawMatch(
   doc.roundedRect(x, top, width, height, 3).stroke();
 }
 
-/** Pie del partido: día, hora y pista en una línea si caben; si no, la pista debajo. */
+const CARD_PADDING = 11;
+const setWidthFor = (width: number) => (width < 100 ? 8.5 : 11);
+/** Sitio para los nombres en un partido con esos sets al lado. */
+const nameWidth = (width: number, sets: number) => width - CARD_PADDING - sets * setWidthFor(width);
+
+/** Lo que ocupa el jugador con el nombre más largo del cuadro, si gana y va en negrita. */
+function widestPlayer(doc: Doc, states: readonly MatchState[], pairs: Map<string, string>): number {
+  const ids = states.flatMap(({ a, b }) => [a, b].flatMap((slot) => (slot.kind === "pair" ? [slot.id] : [])));
+  doc.font("bold").fontSize(NAME_SIZE);
+  const widths = [...new Set(ids)].flatMap((id) => playersOf(pairs.get(id) ?? "Pareja").map((name) => doc.widthOfString(name)));
+  return Math.max(0, ...widths);
+}
+
+const playersOf = (pair: string) =>
+  pair.split(" / ").map((player, index, all) => (index < all.length - 1 ? `${player} /` : player));
+
+/** Pie del partido: el marcador si va debajo, o día, hora y pista en una línea si caben; si no, la pista debajo. */
 function detailLines(
   doc: Doc,
   { result, status }: MatchState,
   width: number,
+  scoreBelow: boolean,
   time?: { at: string | null; court: string | null },
 ): string[] {
-  if (status === "finished") return result && result.outcome !== "played" ? [OUTCOME_LABEL[result.outcome]] : [];
+  if (status === "finished") {
+    const score = scoreBelow && result?.sets.map(({ a, b }) => `${a}-${b}`).join("  ");
+    const outcome = result && result.outcome !== "played" && OUTCOME_LABEL[result.outcome];
+    const line = [score, outcome].filter(Boolean).join(" · ");
+    return line ? [line] : [];
+  }
   const parts = [time?.at ? `${formatDate(time.at).slice(0, 5)}, ${formatTime(time.at)}` : null, time?.court ?? null];
   const details = parts.filter((part): part is string => Boolean(part));
   if (details.length < 2) return details;
@@ -297,7 +330,7 @@ type Name = { lines: string[]; size: number; font: "text" | "bold" };
 function nameLines(doc: Doc, pair: string, font: Name["font"], width: number): Name {
   doc.font(font).fontSize(7.5);
   if (doc.widthOfString(pair) <= width) return { lines: [pair], size: 7.5, font };
-  const players = pair.split(" / ").map((player, index, all) => (index < all.length - 1 ? `${player} /` : player));
+  const players = playersOf(pair);
   const size = [7.5, 7, 6.5, 6].find((candidate) => {
     doc.fontSize(candidate);
     return players.every((player) => doc.widthOfString(player) <= width);

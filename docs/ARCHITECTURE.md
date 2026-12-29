@@ -57,7 +57,7 @@ Además: `staff_members` (permisos), `stripe_events` (sin uso, para el pago en l
 - **Alta de una pareja:** `create_pair_registration` hace todo en una transacción y solo la puede llamar el servidor con la clave secreta. Atiende las altas de un torneo de una en una y repetir el mismo envío devuelve la misma inscripción.
 - **Límite de envíos:** `allow_request` cuenta en la base de datos los envíos de cada conexión: 8 inscripciones por hora y 20 al día; 20 enlaces de acceso por hora y 100 al día. La administración no tiene límite al inscribir. Frena a quien usa una conexión, no a quien reparta el ataque entre muchas. Los valores están en `modules/limits/allow-request.ts`.
 - **Página de la inscripción:** se abre con `access_token`, un enlace secreto distinto del `id`, que puede ser público.
-- **Nombres con datos dudosos:** si los datos enviados no coinciden con el perfil, la pareja ve el nombre que se escribió. Con el del perfil se podría averiguar de quién es un correo.
+- **Nombres con datos dudosos:** si los datos enviados no coinciden con el perfil, la pareja ve el nombre que se escribió. Con el del perfil se podría averiguar de quién es un correo. Por lo mismo, hasta revisarla, esa inscripción no enlaza con el jugador ni sale en su historial para los demás.
 - **Aforo:** un trigger bloquea la fila de la categoría, de modo que dos altas simultáneas no comparten la última plaza.
 - **Cambios de aforo y categorías:** las plazas no bajan de las ocupadas y una categoría con inscripciones no se quita. Lo garantiza la base de datos, y el panel guarda todas las categorías de un torneo en una sola transacción.
 - **Estado del torneo:** los cambios posibles están en `modules/tournaments/status.ts`. Un torneo con inscripciones no vuelve a borrador, porque sus jugadores dejarían de verlo.
@@ -99,9 +99,9 @@ Al guardar un resultado, un horario o publicar un cuadro, un trigger de `2026122
 
 ## Exportaciones e historial
 
-- **Cuadros en PDF:** `/torneos/[slug]/cuadros/pdf` los dibuja en el servidor con pdfkit y los mismos permisos que la web, así que solo llevan los nombres públicos. `bracket-layout.ts` calcula la posición de cada partido y `bracket-pdf.ts` la dibuja. Los sitios por decidir quedan en blanco para poder escribirlos a mano.
+- **Cuadros en PDF:** `/torneos/[slug]/cuadros/pdf` los dibuja en el servidor con pdfkit y los mismos permisos que la web, así que solo llevan los nombres públicos. `bracket-layout.ts` calcula la posición de cada partido y `bracket-pdf.ts` la dibuja. Los sitios por decidir quedan en blanco para poder escribirlos a mano. Si los apellidos no caben junto al marcador, este pasa debajo.
 - **Listados en Excel:** solo administración. El de inscritos lleva datos de contacto; el de cobros, no.
-- **Historial:** `modules/players/history.ts` lo calcula a partir de los resultados cada vez que se consulta. No se guarda, así que una corrección en el cuadro también lo corrige. Cuando haya sustituciones habrá que repartir los partidos entre quien salió y quien entró.
+- **Historial:** `modules/players/history.ts` lo calcula a partir de los resultados cada vez que se consulta. No se guarda, así que una corrección en el cuadro también lo corrige. Lo ve cualquiera que haya entrado con su cuenta, en `/jugadores/<id>`. `player_entries` y `pair_players` dan solo nombres y torneos, así que las tablas de personas siguen cerradas. Cuando haya sustituciones habrá que repartir los partidos entre quien salió y quien entró.
 
 ## Avisos por correo
 

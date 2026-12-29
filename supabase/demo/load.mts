@@ -89,7 +89,7 @@ const SURNAMES = ["Molina", "Torres", "Ortega", "Navarro", "Villegas", "Prieto",
 const shown = new Set<string>();
 let people = 0;
 function person(gender: Gender): Person {
-  // Dos personas no pueden verse igual en un cuadro: "Pablo R." es solo una.
+  // Dos personas no pueden verse igual en un cuadro.
   for (;;) {
     const first = NAMES[gender][random(20)];
     const last = `${SURNAMES[random(21)]} ${SURNAMES[random(21)]}`;
@@ -312,7 +312,7 @@ async function load() {
     `select pp.first_name, pp.last_name, pp.email, pp.phone, pp.birth_date::text, p.display_name
        from public.player_private pp join public.players p on p.id = pp.player_id where pp.email = $1`, [PLAYER]);
   const me: Person = profile ?? {
-    first_name: "Carlos", last_name: "León Romero", display_name: "Carlos L.", email: PLAYER,
+    first_name: "Carlos", last_name: "León Romero", display_name: "Carlos León Romero", email: PLAYER,
     phone: "+34600000022", birth_date: "1990-11-19",
   };
   shown.add(me.display_name);

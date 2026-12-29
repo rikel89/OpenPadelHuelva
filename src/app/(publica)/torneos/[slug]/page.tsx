@@ -48,6 +48,8 @@ export default async function TournamentPage({ params }: PageProps<"/torneos/[sl
     (category) => category.is_open && (availability.get(category.id)?.available ?? 0) > 0,
   );
 
+  const hasPairs =
+    tournament.pairs_public && [...availability.values()].some(({ confirmed }) => confirmed > 0);
   const hasDraws = tournament.tournament_categories.some(({ draws }) =>
     draws.some(({ status }) => status === "published"),
   );
@@ -76,6 +78,11 @@ export default async function TournamentPage({ params }: PageProps<"/torneos/[sl
               {registerPath && hasPlaces && (
                 <Button asChild size="lg">
                   <Link href={registerPath}>Inscribir pareja</Link>
+                </Button>
+              )}
+              {hasPairs && (
+                <Button asChild size="lg" variant="outline">
+                  <Link href={`/torneos/${tournament.slug}/parejas`}>Ver parejas</Link>
                 </Button>
               )}
               {hasDraws && (

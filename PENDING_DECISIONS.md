@@ -23,6 +23,10 @@ La propuesta funcional (versión 1.0, 28/12/2026) aún no tiene la aprobación d
 | Cuestión | Respuesta | Cómo se aplica |
 | --- | --- | --- |
 | Nombre | Open Pádel Huelva | En la web, el panel, los correos y los PDF. `project_id` de `supabase/config.jsonc` no cambia: identifica las bases de datos locales ya creadas |
+| Nombre de los jugadores | Con apellidos | `publicDisplayName`: en listados, cuadros, horarios, PDF y correos |
+| Listados de parejas | Públicos | `pairs_public`, verdadero salvo que un torneo lo cierre. Están en `/torneos/<torneo>/parejas` |
+| Historial de cada jugador | Visible «si estás registrado». Se ha interpretado como cualquiera que haya entrado con su cuenta | `/jugadores/<id>` y la función `player_entries` |
+| Correo compartido | Dos familiares no pueden usar el mismo | El correo identifica a cada jugador |
 
 Las reglas comunes a todos los torneos están en `COMPANY_RULES`, en `src/modules/competition/rules.ts`. Un torneo o una categoría pueden cambiarlas.
 
@@ -55,10 +59,8 @@ El cuadro real aportado tiene 8 parejas: quienes pierden en cuartos juegan las s
 
 ## Identidad y privacidad
 
-- **Correo compartido.** El correo identifica a cada jugador y da acceso a sus datos, así que dos personas no pueden usar el mismo. ¿Es aceptable para familias?
 - **Consentimiento del compañero.** Una persona inscribe a las dos. ¿Basta con que acepte por ambos o el segundo jugador debe aceptar la normativa y la privacidad por su cuenta? Conviene consultarlo con quien lleve la protección de datos. Por ahora, quien inscribe declara que tiene permiso y se guarda qué aceptó cada uno por sí mismo (`accepted_in_person`).
 - **Textos legales:** privacidad, normativa y condiciones de compra. `/privacidad` muestra un texto provisional que hay que sustituir antes de abrir inscripciones reales.
-- **Nombre público.** Ahora se muestra "Jesús R."; el cuadro real usa apellidos, como "Apellido - Apellido".
 
 ## Avisos por correo
 
@@ -68,12 +70,6 @@ Decidido por la empresa (29/12/2026):
 
 - **Cambio de fechas o de sede:** se avisa por correo a todos los inscritos.
 - **Recibo del pago:** por ahora no se envía al anotar un cobro.
-
-## Visibilidad
-
-- ¿Los listados de parejas son públicos? `pairs_public`
-- Hasta decidirlo, los listados solo los ven los inscritos confirmados y la organización.
-- ¿El historial de un jugador es público? Hasta decidirlo, solo lo ven esa persona y la organización.
 
 ## Puesta en marcha
 

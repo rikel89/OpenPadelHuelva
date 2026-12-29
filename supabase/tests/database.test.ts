@@ -1625,32 +1625,68 @@ describe("permisos (RLS)", () => {
     await expect(db.query(`select 1 from public.${table}`)).rejects.toThrow("permission denied");
   });
 
-  it("una visita ve torneos publicados y plazas, pero no borradores ni listados de parejas", async () => {
+  const confirmedPairs = (tournament: string) =>
+    count(
+      `select 1 from public.registrations r join public.tournament_categories tc on tc.id = r.tournament_category_id
+        where r.status = 'confirmed' and tc.tournament_id = $1`,
+      [tournament],
+    );
+
+  it("una visita ve torneos publicados, plazas, cuadros y parejas, pero no borradores", async () => {
     const matches = await publishedMatches();
     expect(matches).toBeGreaterThan(0);
-    const pairs = await publishedPairs(ENERO);
+    const pairs = await confirmedPairs(ENERO);
+    expect(pairs).toBeGreaterThan(await publishedPairs(ENERO));
     const visible = await count("select 1 from public.tournaments where status <> 'draft'");
     await actAs(null);
     expect(await count("select 1 from public.tournaments where status = 'draft'")).toBe(0);
     expect(await count("select 1 from public.tournaments")).toBe(visible);
     expect(await count("select 1 from public.tournament_availability($1)", [ENERO])).toBe(6);
-    // Solo se conocen las parejas de los cuadros publicados.
     expect(await count("select 1 from public.visible_pairs($1)", [ENERO])).toBe(pairs);
     expect(await count("select 1 from public.matches")).toBe(matches);
   });
 
-  it("si el torneo lo permite, las parejas confirmadas y los cuadros pasan a ser públicos", async () => {
-    const matches = await publishedMatches();
-    expect(matches).toBeGreaterThan(0);
-    await db.query("update public.tournaments set pairs_public = true, draws_public = true where id = $1", [ENERO]);
-    const confirmed = await count(
-      `select 1 from public.registrations r join public.tournament_categories tc on tc.id = r.tournament_category_id
-        where r.status = 'confirmed' and tc.tournament_id = $1`,
-      [ENERO],
-    );
+  it("si un torneo cierra su listado, solo se conocen las parejas de los cuadros publicados", async () => {
+    await db.query("update public.tournaments set pairs_public = false where id = $1", [ENERO]);
+    const pairs = await publishedPairs(ENERO);
     await actAs(null);
-    expect(await count("select 1 from public.visible_pairs($1)", [ENERO])).toBe(confirmed);
-    expect(await count("select 1 from public.matches")).toBe(matches);
+    expect(await count("select 1 from public.visible_pairs($1)", [ENERO])).toBe(pairs);
+  });
+
+  it("el historial de otro jugador se ve con cuenta, no de visita", async () => {
+    const [one, two] = [await player(), await player()];
+    await register(await category(PRIMAVERA), [one, two]);
+    await register(await category(PRIMAVERA, "cuarta-masculina"), [one, await player()], { status: "cancelled" });
+    await register(await category(VERANO), [one, two]);
+    await actAs(JUGADOR);
+    const { rows } = await db.query("select partner_id, tournament_id from public.player_entries($1)", [one]);
+    expect(rows).toEqual([{ partner_id: two, tournament_id: PRIMAVERA }]);
+    expect(await count("select 1 from public.pair_players($1) where player_id = $2", [PRIMAVERA, one])).toBe(1);
+    // Ver el historial no abre la ficha.
+    expect(await count("select 1 from public.player_private where player_id = $1", [one])).toBe(0);
+    await actAs(null);
+    for (const sql of ["select * from public.player_entries($1)", "select * from public.pair_players($1)"]) {
+      await db.query("savepoint s");
+      await expect(db.query(sql, [one])).rejects.toThrow("permission denied");
+      await db.query("rollback to s");
+    }
+  });
+
+  it("con los datos por revisar, la inscripción no se relaciona con el dueño del correo", async () => {
+    const [owner, mate] = [await player(), await player()];
+    const id = await register(await category(PRIMAVERA), [mate, owner]);
+    await db.query(
+      `insert into public.registration_submissions (registration_id, slot, submitted, needs_review)
+       values ($1, 2, '{"display_name": "Nombre Escrito"}', true)`,
+      [id],
+    );
+    const entries = (of: string) => db.query("select partner_id from public.player_entries($1)", [of]);
+    await actAs(JUGADOR);
+    expect((await entries(owner)).rows).toEqual([]);
+    expect((await entries(mate)).rows).toEqual([{ partner_id: null }]);
+    expect(await count("select 1 from public.pair_players($1) where registration_id = $2", [PRIMAVERA, id])).toBe(1);
+    await actAs(ADMIN);
+    expect((await entries(owner)).rows).toEqual([{ partner_id: mate }]);
   });
 
   it("un jugador ve lo suyo y su cuadro, nunca los datos personales ajenos", async () => {

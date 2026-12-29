@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PlayerName } from "@/components/player-name";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader } from "@/components/ui/table";
 import { formatDateRange } from "@/lib/dates";
@@ -15,8 +16,14 @@ const titlesText = ({ titles }: Pick<Totals, "titles">) =>
     .filter(Boolean)
     .join(" y ");
 
-/** Totales, compañeros y torneos disputados. Lo usan el área del jugador y el panel. */
-export function PlayerHistoryView({ history }: { history: PlayerHistory }) {
+/**
+ * Totales, compañeros y torneos disputados. Lo usan el área del jugador, la ficha pública y el panel.
+ * `basePath` es donde están las fichas de los compañeros.
+ */
+export function PlayerHistoryView({ history, basePath = "/jugadores" }: { history: PlayerHistory; basePath?: string }) {
+  const nameOf = ({ id, name }: { id: string | null; name: string }) => (
+    <PlayerName name={name} href={id && `${basePath}/${id}`} />
+  );
   const totals = totalsOf(history);
   const partners = totalsByPartner(history);
   const stats = [
@@ -62,8 +69,8 @@ export function PlayerHistoryView({ history }: { history: PlayerHistory }) {
             </TableHeader>
             <TableBody>
               {partners.map((partner) => (
-                <tr key={partner.id}>
-                  <TableCell className="font-semibold">{partner.name}</TableCell>
+                <tr key={partner.key}>
+                  <TableCell className="font-semibold">{nameOf(partner)}</TableCell>
                   <TableCell className="tabular-nums">{partner.tournaments}</TableCell>
                   <TableCell className="tabular-nums">
                     {partner.won}-{partner.lost}
@@ -92,7 +99,7 @@ export function PlayerHistoryView({ history }: { history: PlayerHistory }) {
                   </p>
                   {entry.partner && (
                     <p className="mt-1 text-sm">
-                      Con <strong>{entry.partner.name}</strong>
+                      Con <strong>{nameOf(entry.partner)}</strong>
                     </p>
                   )}
                 </div>

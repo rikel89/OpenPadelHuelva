@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Mi historial" };
 export default async function PlayerHistoryPage() {
   const user = await requireUser("/mi/historial");
   const player = await getMyPlayer(user.id);
-  const history = player ? await getPlayerHistory(player.player_id) : [];
+  const history = player ? (await getPlayerHistory(player.player_id)).entries : [];
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-8 md:px-6 md:py-12">
@@ -20,7 +20,7 @@ export default async function PlayerHistoryPage() {
         Mi competición
       </Link>
       <h1 className="headline mb-3 mt-2 text-6xl md:text-7xl">Mi historial</h1>
-      <p className="mb-8 text-muted-foreground">Solo lo ves tú y la organización.</p>
+      <p className="mb-8 text-muted-foreground">Lo puede ver cualquier persona que haya entrado con su cuenta.</p>
       {history.length > 0 ? (
         <PlayerHistoryView history={history} />
       ) : (

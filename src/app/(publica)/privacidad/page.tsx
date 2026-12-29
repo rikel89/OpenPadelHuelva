@@ -27,7 +27,8 @@ export default function PrivacyPage() {
       <h2 className="title mt-10 text-3xl">Quién los ve</h2>
       <p className="mt-3 leading-relaxed">
         Los datos de contacto y la fecha de nacimiento solo los ven la organización y cada jugador en su cuenta.
-        A otras personas se les muestra únicamente el nombre y la inicial del apellido.
+        El nombre y los apellidos se publican en los listados de parejas, los cuadros y los horarios. El historial
+        deportivo de cada jugador lo puede ver cualquier persona que haya entrado con su cuenta.
       </p>
     </article>
   );

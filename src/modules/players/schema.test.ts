@@ -35,8 +35,8 @@ describe("datos del jugador", () => {
     expect(playerInputSchema.safeParse({ ...valid, [field]: value }).success).toBe(false);
   });
 
-  it("el nombre público no muestra los apellidos completos", () => {
-    expect(publicDisplayName("Jesús", "romero Díaz")).toBe("Jesús R.");
-    expect(publicDisplayName("Ana", "Ávila")).toBe("Ana Á.");
+  it("el nombre público lleva los apellidos, sin espacios de más", () => {
+    expect(publicDisplayName("Jesús", "Romero Díaz")).toBe("Jesús Romero Díaz");
+    expect(publicDisplayName(" Ana  María ", " Ávila ")).toBe("Ana María Ávila");
   });
 });

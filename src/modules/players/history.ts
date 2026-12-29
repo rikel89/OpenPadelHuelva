@@ -67,7 +67,8 @@ export type Totals = {
 
 export type Participation = PairRecord & {
   tournamentId: string;
-  partner: { id: string; name: string } | null;
+  /** Sin `id` si sus datos están por revisar: no se sabe seguro quién es. */
+  partner: { id: string | null; name: string } | null;
 };
 
 /** Un abandono o una incomparecencia es una victoria para una pareja y una derrota para la otra. */
@@ -89,16 +90,17 @@ export function totalsOf(participations: readonly Participation[]): Totals {
 
 /** Historial con cada compañero: primero, con quien más torneos ha jugado. */
 export function totalsByPartner(participations: readonly Participation[]) {
-  const partners = new Map<string, { id: string; name: string; participations: Participation[] }>();
+  const partners = new Map<string, { key: string; id: string | null; name: string; participations: Participation[] }>();
   for (const participation of participations) {
     const { partner } = participation;
     if (!partner) continue;
-    const entry = partners.get(partner.id) ?? { ...partner, participations: [] };
+    const key = partner.id ?? partner.name;
+    const entry = partners.get(key) ?? { ...partner, key, participations: [] };
     entry.participations.push(participation);
-    partners.set(partner.id, entry);
+    partners.set(key, entry);
   }
   return [...partners.values()]
-    .map(({ id, name, participations: own }) => ({ id, name, ...totalsOf(own) }))
+    .map(({ key, id, name, participations: own }) => ({ key, id, name, ...totalsOf(own) }))
     .sort((x, y) => y.tournaments - x.tournaments || y.won - x.won || x.name.localeCompare(y.name, "es"));
 }
 
