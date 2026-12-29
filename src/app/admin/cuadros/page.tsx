@@ -11,7 +11,7 @@ import { selectTournament } from "@/modules/admin/select-tournament";
 import { requireAdmin } from "@/modules/auth/session";
 import { drawProblem } from "@/modules/competition/draw-check";
 import { getDraw, listConfirmedPairs, listDrawCategories, type Draw, type DrawCategory } from "@/modules/competition/queries";
-import { competitionRulesSchema, resolveRules } from "@/modules/competition/rules";
+import { competitionRulesSchema, provisionalRules, resolveRules, type RuleKey } from "@/modules/competition/rules";
 import { FORMATS, formatOf } from "@/modules/competition/rules-form";
 import { getTournamentBySlug, getVisiblePairs, listTournaments } from "@/modules/tournaments/queries";
 import { DrawActions } from "./draw-actions";
@@ -23,8 +23,12 @@ export const metadata: Metadata = { title: "Cuadros" };
 
 const text = (value: string | string[] | undefined) => (typeof value === "string" ? value : undefined);
 const toChoice = (value: boolean | undefined) => (value === undefined ? "" : value ? "yes" : "no");
-const byDefault = (value: boolean | undefined) =>
-  value === undefined ? "Sin decidir" : `Lo habitual: ${value ? "sí" : "no"}`;
+/** Texto de la opción que deja la regla como está para todos los torneos. */
+function byDefault(key: RuleKey, value: string | undefined) {
+  if (value === undefined) return "Sin decidir";
+  return provisionalRules({}).includes(key) ? `Provisional, por confirmar: ${value}` : `Lo habitual: ${value}`;
+}
+const yesNo = (value: boolean | undefined) => (value === undefined ? undefined : value ? "sí" : "no");
 
 export default async function AdminDrawsPage({ searchParams }: PageProps<"/admin/cuadros">) {
   await requireAdmin("/admin/cuadros");
@@ -253,9 +257,9 @@ function RulesSection({ tournamentId, rules, open }: { tournamentId: string; rul
           scoring: formatOf(own.scoring),
         }}
         defaults={{
-          consolation: byDefault(company.consolationEnabled),
-          byes: byDefault(company.byeLoserGoesToConsolation),
-          scoring: usual ? `Lo habitual: ${FORMATS[usual].label}` : "Sin decidir",
+          consolation: byDefault("consolationEnabled", yesNo(company.consolationEnabled)),
+          byes: byDefault("byeLoserGoesToConsolation", yesNo(company.byeLoserGoesToConsolation)),
+          scoring: byDefault("scoring", usual && usual !== "other" ? FORMATS[usual].label : undefined),
         }}
       />
     </details>
