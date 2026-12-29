@@ -5,8 +5,10 @@ import { Download } from "lucide-react";
 import { BracketView } from "@/components/bracket/bracket-view";
 import { ShareDraw } from "@/components/bracket/share-draw";
 import { CategoryTabs } from "@/components/category-tabs";
+import { LiveUpdates } from "@/components/live-updates";
 import { EmptyState } from "@/components/states";
 import { Button } from "@/components/ui/button";
+import { liveUpdates } from "@/modules/competition/live";
 import { getDraw, listDrawCategories } from "@/modules/competition/queries";
 import { getTournamentBySlug, getVisiblePairs } from "@/modules/tournaments/queries";
 
@@ -32,6 +34,7 @@ export default async function DrawsPage({ params, searchParams }: PageProps<"/to
         {tournament.name}
       </Link>
       <h1 className="headline mt-2 text-6xl md:text-7xl">Cuadros</h1>
+      <LiveUpdates {...liveUpdates([tournament])} className="mt-4" />
       {selected && draw ? (
         <>
           <Link

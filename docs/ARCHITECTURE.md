@@ -83,6 +83,16 @@ En `modules/competition`, sin dependencias de React, Next ni Supabase:
 
 El servidor guarda lo calculado con `save_draft_draw`, `publish_draw` y `save_match_result`, cada una en una transacción. Al sortear y al publicar, la base de datos comprueba que están justo las parejas confirmadas. `draws.version` impide que dos personas se pisen al anotar. Publicar cierra la categoría, y un cuadro con partidos jugados no se vuelve a sortear.
 
+## Resultados en directo
+
+Al guardar un resultado, un horario o publicar un cuadro, un trigger de `20261229060000_live_updates.sql` avisa con Supabase Realtime en el canal `torneo:<id>`. `components/live-updates.tsx` escucha en los cuadros, los horarios, la página del torneo y el área del jugador, y vuelve a pedir la página al servidor.
+
+- **El aviso no lleva datos.** Cada página los pide con los permisos de quien la mira, así que un cuadro privado sigue siéndolo.
+- **Nadie puede falsificarlo.** El canal es privado: se puede escuchar sin cuenta, pero solo la base de datos envía.
+- **Nada se pierde.** Al volver a la pestaña o recuperar la conexión, Supabase repite los avisos desde que se abrió la página. El letrero «En directo» solo sale con la conexión abierta.
+- **Un fallo del directo no impide guardar** el resultado: la página se ve igual y basta con recargarla.
+- **Límite:** cada pestaña visible es una conexión. El plan de Supabase fija cuántas puede haber a la vez.
+
 ## Exportaciones e historial
 
 - **Cuadros en PDF:** `/torneos/[slug]/cuadros/pdf` los dibuja en el servidor con pdfkit y los mismos permisos que la web, así que solo llevan los nombres públicos. `bracket-layout.ts` calcula la posición de cada partido y `bracket-pdf.ts` la dibuja. Los sitios por decidir quedan en blanco para poder escribirlos a mano.

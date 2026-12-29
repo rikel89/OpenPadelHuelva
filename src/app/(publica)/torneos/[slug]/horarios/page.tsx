@@ -2,11 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CategoryTabs } from "@/components/category-tabs";
+import { LiveUpdates } from "@/components/live-updates";
 import { DaySchedule } from "@/components/schedule/day-schedule";
 import { LinkTabs } from "@/components/schedule/link-tabs";
 import { EmptyState } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { formatWeekday, today } from "@/lib/dates";
+import { liveUpdates } from "@/modules/competition/live";
 import { getPublicSchedule } from "@/modules/competition/schedule-queries";
 import { getTournamentBySlug } from "@/modules/tournaments/queries";
 
@@ -41,6 +43,7 @@ export default async function SchedulePage({ params, searchParams }: PageProps<"
         {tournament.name}
       </Link>
       <h1 className="headline mt-2 text-6xl md:text-7xl">Horarios</h1>
+      <LiveUpdates {...liveUpdates([tournament])} className="mt-4" />
       {items.length > 0 ? (
         <>
           <div className="mt-6 grid gap-4">

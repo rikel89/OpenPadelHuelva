@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { CalendarDays, Check, History, LogOut, MapPin } from "lucide-react";
 import { CourtSurface } from "@/components/brand/court-surface";
+import { LiveUpdates } from "@/components/live-updates";
 import { EmptyState } from "@/components/states";
 import { TournamentPoster } from "@/components/tournament-poster";
 import { Badge } from "@/components/ui/badge";
@@ -10,6 +11,7 @@ import { formatDate, formatDateRange, formatTime } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import { signOut } from "@/modules/auth/actions";
 import { requireUser } from "@/modules/auth/session";
+import { liveUpdates } from "@/modules/competition/live";
 import { roundName } from "@/modules/competition/rounds";
 import { BRACKET_LABEL, REGISTRATION_STATUS } from "@/modules/labels";
 import {
@@ -32,6 +34,10 @@ export default async function PlayerPage() {
 
   return (
     <>
+      <LiveUpdates
+        {...liveUpdates(registrations.map((registration) => registration.tournament_categories.tournaments))}
+        hidden
+      />
       <CourtSurface line={false}>
         <div className="mx-auto flex max-w-3xl items-end justify-between gap-4 px-4 pb-16 pt-10 md:px-6">
           <div>

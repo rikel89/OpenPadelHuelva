@@ -1485,3 +1485,48 @@ describe("permisos (RLS)", () => {
     await expect(db.query("update public.payments set status = 'refunded'")).rejects.toThrow("permission denied");
   });
 });
+
+describe("resultados en directo", () => {
+  const sent = (tournament: string) =>
+    count("select 1 from realtime.messages where topic = 'torneo:' || $1 and private and event = 'cambio'", [tournament]);
+
+  it("avisa una vez por cada horario guardado, y no de otros cambios ni de borradores", async () => {
+    const before = await sent(ENERO);
+    await db.query("update public.tournaments set schedule_version = schedule_version + 1 where id = $1", [ENERO]);
+    expect(await sent(ENERO)).toBe(before + 1);
+    await db.query("update public.tournaments set description = 'Otra' where id = $1", [ENERO]);
+    expect(await sent(ENERO)).toBe(before + 1);
+    const draft = await sent(VERANO);
+    await db.query("update public.tournaments set schedule_version = schedule_version + 1 where id = $1", [VERANO]);
+    expect(await sent(VERANO)).toBe(draft);
+  });
+
+  it("avisa al publicar un cuadro y al anotar en él, pero no mientras es un borrador", async () => {
+    const draw = await one(
+      `insert into public.draws (tournament_category_id, random_seed, rules_snapshot) values ($1, 'directo', '{}') returning id`,
+      [await category(PRIMAVERA)],
+    );
+    const before = await sent(PRIMAVERA);
+    await db.query("update public.draws set version = version + 1 where id = $1", [draw]);
+    expect(await sent(PRIMAVERA)).toBe(before);
+    await db.query("update public.draws set status = 'published', published_at = now() where id = $1", [draw]);
+    expect(await sent(PRIMAVERA)).toBe(before + 1);
+    await db.query("update public.draws set version = version + 1 where id = $1", [draw]);
+    expect(await sent(PRIMAVERA)).toBe(before + 2);
+  });
+
+  it("nadie puede enviar avisos desde fuera", async () => {
+    for (const user of [null, ADMIN]) {
+      await db.query("savepoint intento");
+      await actAs(user);
+      await expect(
+        db.query(
+          `insert into realtime.messages (topic, extension, event, payload, private)
+           values ('torneo:' || $1, 'broadcast', 'cambio', '{}', true)`,
+          [ENERO],
+        ),
+      ).rejects.toThrow(/row-level security|permission denied/);
+      await db.query("rollback to savepoint intento");
+    }
+  });
+});
