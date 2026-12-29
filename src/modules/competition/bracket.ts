@@ -29,7 +29,7 @@ export type MatchResult = {
   winnerId: string;
   outcome: Outcome;
   sets: SetScore[];
-  /** Falso si la organización decide que quien se retira o no se presenta no sigue en consolación. */
+  /** Falso si quien pierde queda eliminado aunque le tocara consolación, por abandonar o no presentarse. */
   loserContinues: boolean;
 };
 

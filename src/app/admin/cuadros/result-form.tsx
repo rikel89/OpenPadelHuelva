@@ -35,6 +35,7 @@ export function ResultForm({
   pairB,
   result,
   consolationFor,
+  retiredContinues,
 }: {
   drawId: string;
   matchId: string;
@@ -43,6 +44,8 @@ export function ResultForm({
   result: MatchResult | null;
   /** Parejas que pasarían a consolación si pierden. */
   consolationFor: string[];
+  /** Si también pasan cuando abandonan o no se presentan. */
+  retiredContinues: boolean;
 }) {
   const { formProps, errors, message, pending, saved } = useFormAction(
     saveResult.bind(null, drawId, matchId),
@@ -53,7 +56,7 @@ export function ResultForm({
   // Al borrarlo, la casilla desaparece y no debe seguir marcada para el siguiente resultado.
   if (!result && deleting) setDeleting(false);
   const loserId = winner === "a" ? pairB.id : winner === "b" ? pairA.id : null;
-  const asksConsolation = outcome !== "played" && loserId !== null && consolationFor.includes(loserId);
+  const showsConsolation = outcome !== "played" && loserId !== null && consolationFor.includes(loserId);
   const sides = [
     { key: "a", ...pairA },
     { key: "b", ...pairB },
@@ -130,21 +133,12 @@ export function ResultForm({
         </fieldset>
       )}
 
-      {asksConsolation && (
-        <fieldset aria-describedby={errors.loserContinues ? "loserContinues-error" : undefined}>
-          <legend className="text-sm font-semibold">La pareja que pierde, ¿juega la consolación?</legend>
-          <Choice
-            name="loserContinues"
-            value="yes"
-            defaultChecked={result !== null && result.outcome !== "played" && result.loserContinues}
-          >
-            Sí
-          </Choice>
-          <Choice name="loserContinues" value="no" defaultChecked={result !== null && !result.loserContinues}>
-            No, queda fuera del torneo
-          </Choice>
-          <FieldError id="loserContinues-error">{errors.loserContinues}</FieldError>
-        </fieldset>
+      {showsConsolation && (
+        <p className="text-sm text-muted-foreground">
+          {retiredContinues
+            ? "La pareja que pierde pasa a consolación."
+            : "La pareja que pierde queda eliminada y no juega la consolación."}
+        </p>
       )}
 
       {result && (

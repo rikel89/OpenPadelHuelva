@@ -15,7 +15,7 @@ import { drawProblem } from "./draw-check";
 import { getDraw, listConfirmedPairs } from "./queries";
 import { readResultForm, resultFormSchema, toResult } from "./result-form";
 import { changedRows, toRow } from "./rows";
-import { competitionRulesSchema, provisionalRules, resolveRules, type CompetitionRules } from "./rules";
+import { competitionRulesSchema, provisionalRules, resolveRules, rulesInForce, type CompetitionRules } from "./rules";
 import { FORMATS, rulesFormSchema } from "./rules-form";
 
 const PATH = "/admin/cuadros";
@@ -166,25 +166,12 @@ export async function saveResult(
 
   let result = null;
   if (formData.get("delete") !== "on") {
-    // Lo que no estaba decidido al sortear se toma de las reglas actuales del torneo.
     const { rules, tournaments } = draw.tournament_categories;
-    const { scoring } = {
-      ...resolveRules(tournaments.rules, rules),
-      ...competitionRulesSchema.parse(draw.rules_snapshot),
-    };
-    const outcome = toResult(parsed.data, scoring ?? undefined);
+    const outcome = toResult(parsed.data, rulesInForce(draw.rules_snapshot, tournaments.rules, rules));
     if ("problem" in outcome) {
       return formError("No se ha guardado nada.", { [outcome.problem.field]: outcome.problem.message });
     }
     result = outcome.result;
-    const loserId = result.winnerId === a.id ? b.id : a.id;
-    if (result.outcome === "played") {
-      result.loserContinues = true;
-    } else if (match.consolationFor.includes(loserId) && !parsed.data.loserContinues) {
-      return formError("No se ha guardado nada.", {
-        loserContinues: "Decide si la pareja que pierde sigue en consolación.",
-      });
-    }
   } else if (match.status !== "finished") {
     return formError("Este partido no tiene resultado.");
   }

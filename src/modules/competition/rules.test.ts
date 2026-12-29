@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { COMPANY_RULES, PROVISIONAL_RULES, provisionalRules, requireRules, resolveRules, RULE_LABELS, undecidedRules, UndefinedRulesError } from "./rules";
+import { COMPANY_RULES, PROVISIONAL_RULES, provisionalRules, requireRules, resolveRules, RULE_LABELS, rulesInForce, undecidedRules, UndefinedRulesError } from "./rules";
 
 describe("reglas de competición", () => {
   it("sin configurar, solo se aplica lo decidido por la empresa y lo provisional, y el resto queda sin decidir", () => {
@@ -21,6 +21,13 @@ describe("reglas de competición", () => {
 
   it("un torneo puede cambiar lo decidido por la empresa", () => {
     expect(resolveRules({ minPairs: 6 }).minPairs).toBe(6);
+  });
+
+  it("un cuadro conserva las reglas con las que se sorteó y toma las actuales para lo demás", () => {
+    expect(rulesInForce({ consolationEnabled: false }, { consolationEnabled: true }, {})).toMatchObject({
+      consolationEnabled: false,
+      retiredGoesToConsolation: false,
+    });
   });
 
   it("la categoría sustituye solo las reglas que define", () => {

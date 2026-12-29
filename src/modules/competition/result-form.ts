@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { MatchResult } from "./bracket";
-import { matchWinner, type Scoring } from "./score";
+import type { CompetitionRules } from "./rules";
+import { matchWinner } from "./score";
 
 /** Sets que caben en el formulario. */
 export const MAX_SETS = 3;
@@ -12,7 +13,6 @@ export const resultFormSchema = z.object({
   pairB: z.uuid(),
   outcome: z.enum(["played", "retirement", "walkover"]),
   winner: z.enum(["a", "b"]).optional(),
-  loserContinues: z.enum(["yes", "no"]).optional(),
   sets: z.array(z.object({ a: games, b: games })).length(MAX_SETS),
 });
 
@@ -23,7 +23,6 @@ export function readResultForm(formData: FormData) {
     pairB: text("pairB"),
     outcome: text("outcome"),
     winner: text("winner"),
-    loserContinues: text("loserContinues"),
     sets: Array.from({ length: MAX_SETS }, (_, i) => ({
       a: text(`sets.${i}.a`) ?? "",
       b: text(`sets.${i}.b`) ?? "",
@@ -33,10 +32,10 @@ export function readResultForm(formData: FormData) {
 
 type Problem = { field: "sets" | "winner"; message: string };
 
-/** Resultado para el motor, o qué falta. `loserContinues` lo valida quien conoce el cuadro. */
+/** Resultado para el motor, o qué falta. */
 export function toResult(
   input: z.infer<typeof resultFormSchema>,
-  scoring?: Scoring,
+  rules: Pick<CompetitionRules, "scoring" | "retiredGoesToConsolation">,
 ): { result: MatchResult } | { problem: Problem } {
   const { pairA, pairB, outcome, winner } = input;
   const sets: MatchResult["sets"] = [];
@@ -52,7 +51,7 @@ export function toResult(
 
   let side = winner === "a" ? 1 : 2;
   if (outcome === "played") {
-    const decided = matchWinner(sets, scoring);
+    const decided = matchWinner(sets, rules.scoring ?? undefined);
     if (typeof decided === "object") return { problem: { field: "sets", message: decided.error } };
     side = decided;
   } else if (!winner) {
@@ -65,7 +64,7 @@ export function toResult(
       winnerId: side === 1 ? pairA : pairB,
       outcome,
       sets,
-      loserContinues: input.loserContinues !== "no",
+      loserContinues: outcome === "played" || rules.retiredGoesToConsolation === true,
     },
   };
 }
