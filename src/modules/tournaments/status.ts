@@ -35,7 +35,7 @@ const CHANGES: Record<TournamentStatus, StatusChange[]> = {
     {
       to: "finished",
       label: "Finalizar torneo",
-      effect: "El torneo sale de la lista pública y queda en el histórico.",
+      effect: "El torneo pasa a «Torneos anteriores» en la web, con sus cuadros y resultados.",
       confirm: true,
     },
     {
@@ -52,11 +52,11 @@ const CHANGES: Record<TournamentStatus, StatusChange[]> = {
     },
   ],
   finished: [
-    { to: "archived", label: "Archivar", effect: "El torneo se conserva como archivado." },
+    { to: "archived", label: "Archivar", effect: "El torneo se conserva, pero deja de salir en la lista de la web." },
     { to: "in_progress", label: "Reabrir torneo", effect: "El torneo vuelve a estar en curso." },
   ],
   archived: [
-    { to: "finished", label: "Recuperar", effect: "El torneo vuelve a figurar como finalizado." },
+    { to: "finished", label: "Recuperar", effect: "El torneo vuelve a figurar como finalizado, en «Torneos anteriores»." },
   ],
   cancelled: [
     { to: "published", label: "Reactivar", effect: "El torneo vuelve a la web pública y se avisa a quienes recibieron la cancelación." },

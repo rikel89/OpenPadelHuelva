@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Download } from "lucide-react";
+import { CategoryTabs } from "@/components/category-tabs";
 import { EmptyState } from "@/components/states";
 import { TournamentPicker } from "@/components/tournament-picker";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader } from "@/components/ui/table";
-import { formatDate } from "@/lib/dates";
+import { formatDate, today } from "@/lib/dates";
 import { formatCents } from "@/lib/money";
 import { listRegistrations } from "@/modules/admin/queries";
 import { selectTournament } from "@/modules/admin/select-tournament";
@@ -17,20 +18,32 @@ import { RegistrationActions } from "./registration-actions";
 
 export const metadata: Metadata = { title: "Inscripciones" };
 
+const confirmedText = (count: number) => (count === 1 ? "1 pareja" : `${count} parejas`);
+
 export default async function AdminRegistrationsPage({
   searchParams,
 }: PageProps<"/admin/inscripciones">) {
   await requireAdmin("/admin/inscripciones");
-  const { torneo } = await searchParams;
+  const { torneo, categoria } = await searchParams;
   const tournaments = await listTournaments();
   const selected = selectTournament(
     tournaments,
     typeof torneo === "string" ? torneo : undefined,
-    new Date().toISOString().slice(0, 10),
+    today(),
   );
   const registrations = selected ? await listRegistrations(selected.id) : [];
   const confirmed = registrations.filter((row) => row.status === "confirmed");
   const canSubstitute = selected !== undefined && !["finished", "archived", "cancelled"].includes(selected.status);
+  const categories = [
+    ...new Map(
+      registrations.map(({ tournament_categories: { categories: category } }) => [category.slug, category]),
+    ).values(),
+  ].sort((a, b) => a.sort_order - b.sort_order);
+  const category = categories.find(({ slug }) => slug === categoria);
+  const visible = category
+    ? registrations.filter((row) => row.tournament_categories.categories.slug === category.slug)
+    : registrations;
+  const path = `/admin/inscripciones?torneo=${selected?.slug}`;
   const total = (rows: typeof registrations) =>
     formatCents(rows.reduce((sum, row) => sum + row.price_cents, 0));
 
@@ -70,6 +83,24 @@ export default async function AdminRegistrationsPage({
           </p>
         </div>
       )}
+      {categories.length > 1 && (
+        <div className="mt-6">
+          <CategoryTabs
+            current={category?.slug ?? ""}
+            items={[
+              { slug: "", label: "Todas", href: path, note: confirmedText(confirmed.length) },
+              ...categories.map((item) => ({
+                slug: item.slug,
+                label: item.short_name,
+                href: `${path}&categoria=${item.slug}`,
+                note: confirmedText(
+                  confirmed.filter((row) => row.tournament_categories.categories.slug === item.slug).length,
+                ),
+              })),
+            ]}
+          />
+        </div>
+      )}
       <div className="mt-6">
         {registrations.length > 0 ? (
           <Table>
@@ -85,15 +116,15 @@ export default async function AdminRegistrationsPage({
               </tr>
             </TableHeader>
             <TableBody>
-              {registrations.map((row) => {
+              {visible.map((row) => {
                 const status = REGISTRATION_STATUS[row.status];
-                const category = row.tournament_categories.categories.short_name;
+                const categoryName = row.tournament_categories.categories.short_name;
                 return (
                   <tr key={row.id}>
                     <TableCell>
                       <span className="font-semibold">{row.pair}</span>
                       <span className="mt-1 block text-xs text-muted-foreground md:hidden">
-                        {category}, {formatCents(row.price_cents)}
+                        {categoryName}, {formatCents(row.price_cents)}
                       </span>
                       {canSubstitute && row.status === "confirmed" && (
                         <Link
@@ -118,8 +149,8 @@ export default async function AdminRegistrationsPage({
                         </span>
                       )}
                     </TableCell>
-                    <TableCell className="hidden md:table-cell">{category}</TableCell>
-                    <TableCell className="hidden lg:table-cell">{row.reference}</TableCell>
+                    <TableCell className="hidden md:table-cell">{categoryName}</TableCell>
+                    <TableCell className="hidden whitespace-nowrap lg:table-cell">{row.reference}</TableCell>
                     <TableCell className="hidden tabular-nums lg:table-cell">
                       {formatDate(row.created_at)}
                     </TableCell>

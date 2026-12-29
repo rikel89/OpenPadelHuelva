@@ -25,6 +25,10 @@ describe("stageText", () => {
   });
 });
 
+it("un torneo terminado no se anuncia como próximo", () => {
+  expect(stageText({ ...tournament, status: "finished" }, new Date("2027-02-10"))).toBe("Terminado");
+});
+
 describe("modalidades", () => {
   it("agrupa en orden fijo y omite las vacías", () => {
     const groups = groupByGender([

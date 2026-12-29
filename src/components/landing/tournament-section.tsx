@@ -40,6 +40,7 @@ export function TournamentSection({
   others: TournamentSummary[];
   playerPath: string;
 }) {
+  const now = new Date();
   return (
     <section id="torneos" className={styles.section}>
       <div className={styles.wrap}>
@@ -68,7 +69,10 @@ export function TournamentSection({
               {others.map((other) => (
                 <li key={other.id}>
                   <Link href={`/torneos/${other.slug}`}>
-                    <strong>{other.name}</strong>
+                    <span className={styles.otherName}>
+                      <strong>{other.name}</strong>
+                      <span className={styles.tag}>{stageText(other, now)}</span>
+                    </span>
                     <span className={styles.meta}>
                       <span>{formatDateRange(other.starts_on, other.ends_on)}</span>
                       <span>{clubText(other.clubs)}</span>
@@ -79,6 +83,9 @@ export function TournamentSection({
             </ul>
           </div>
         )}
+        <Link href="/torneos" className={styles.allTournaments}>
+          Ver todos los torneos
+        </Link>
       </div>
     </section>
   );
@@ -100,7 +107,27 @@ function BrandArt() {
 function TournamentCard({ tournament, availability }: { tournament: Tournament; availability: Availability }) {
   const now = new Date();
   const path = `/torneos/${tournament.slug}`;
-  const isOpen = tournamentWindow(tournament, now) === "open";
+  const stage = tournamentWindow(tournament, now);
+  const isOpen = stage === "open";
+  // Cuando ya no se inscribe nadie, cada categoría lleva a su cuadro en vez de enseñar plazas y precio.
+  const showsPlaces = isOpen || stage === "not_open_yet";
+  const categoryLink = (category: Tournament["tournament_categories"][number], available: number) => {
+    const { slug, name } = category.categories;
+    const price = formatCents(category.price_cents);
+    if (showsPlaces) {
+      const details = `${price} · ${placesText(available, category.is_open)}`;
+      const canJoin = isOpen && category.is_open && available > 0;
+      const href = canJoin ? `${path}/inscripcion?categoria=${category.id}` : null;
+      return { details, canJoin, href, label: `Inscribirse en ${name}: ${details}` };
+    }
+    const hasDraw = category.draws.some(({ status }) => status === "published");
+    return {
+      details: hasDraw ? "Ver cuadro" : "Sorteo pendiente",
+      canJoin: false,
+      href: hasDraw ? `${path}/cuadros?categoria=${slug}` : null,
+      label: `Ver el cuadro de ${name}`,
+    };
+  };
   const categories = tournament.tournament_categories
     .toSorted((a, b) => a.categories.sort_order - b.categories.sort_order)
     .map((category) => {
@@ -110,8 +137,7 @@ function TournamentCard({ tournament, availability }: { tournament: Tournament; 
         gender: category.categories.gender,
         name: category.categories.name,
         shortName: category.categories.short_name,
-        details: `${formatCents(category.price_cents)} · ${placesText(available, category.is_open)}`,
-        canJoin: isOpen && category.is_open && available > 0,
+        ...categoryLink(category, available),
       };
     });
   const canJoin = categories.some((category) => category.canJoin);
@@ -169,11 +195,11 @@ function TournamentCard({ tournament, availability }: { tournament: Tournament; 
                   <ul className={styles.categories}>
                     {group.categories.map((category) => (
                       <li key={category.id} className={styles.categoryRow}>
-                        {category.canJoin ? (
+                        {category.href ? (
                           <Link
-                            href={`${path}/inscripcion?categoria=${category.id}`}
+                            href={category.href}
                             className={styles.chip}
-                            aria-label={`Inscribirse en ${category.name}: ${category.details}`}
+                            aria-label={category.label}
                           >
                             {category.shortName} <small>{category.details}</small>
                           </Link>
@@ -188,7 +214,7 @@ function TournamentCard({ tournament, availability }: { tournament: Tournament; 
                 ),
               }))}
             />
-            <small>Precio por pareja. Se paga el día del torneo.</small>
+            {showsPlaces && <small>Precio por pareja. Se paga el día del torneo.</small>}
           </>
         ) : (
           <small>La organización todavía no ha publicado las categorías.</small>

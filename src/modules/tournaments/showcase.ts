@@ -10,6 +10,7 @@ export function stageText(
   now: Date,
 ): string {
   if (tournament.status === "in_progress") return "Se está jugando";
+  if (tournament.status === "finished") return "Terminado";
   switch (tournamentWindow(tournament, now)) {
     case "open":
       return "Inscripción abierta";

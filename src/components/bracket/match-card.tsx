@@ -2,7 +2,7 @@ import Link from "next/link";
 import { formatDate, formatTime } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import type { MatchState, SlotState } from "@/modules/competition/bracket";
-import { OUTCOME_LABEL, slotText } from "@/modules/competition/view";
+import { OUTCOME_LABEL, slotText, unbroken } from "@/modules/competition/view";
 
 export type BracketContext = {
   states: MatchState[];
@@ -16,9 +16,7 @@ export type BracketContext = {
   matchHref?: (matchId: string) => string;
 };
 
-/** Si no cabe en una línea, se parte entre los dos jugadores y no dentro de un nombre. */
-export const pairName = (pairs: Map<string, string>) => (id: string) =>
-  (pairs.get(id) ?? "Pareja").replace(/ /g, "\u00a0").replace("/\u00a0", "/ ");
+export const pairName = (pairs: Map<string, string>) => (id: string) => unbroken(pairs.get(id) ?? "Pareja");
 
 export function MatchCard({ match, context }: { match: MatchState; context: BracketContext }) {
   const { node, status, winnerId, result } = match;

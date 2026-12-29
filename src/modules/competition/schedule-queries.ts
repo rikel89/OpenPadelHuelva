@@ -2,7 +2,7 @@ import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import { dayOf, daysBetween, localToInstant } from "@/lib/dates";
 import { getVisiblePairs } from "@/modules/tournaments/queries";
-import type { MatchState, SlotState } from "./bracket";
+import { hasGame, type SlotState } from "./bracket";
 import { getDraws, listDrawCategories, type Draw, type DrawCategory } from "./queries";
 import { resolveRules } from "./rules";
 import { toBookings, type Booking } from "./schedule";
@@ -10,7 +10,7 @@ import { matchTitle, slotText } from "./view";
 
 export type ScheduleItem = {
   id: string;
-  category: { slug: string; shortName: string };
+  category: { slug: string; shortName: string; order: number };
   title: string;
   pairA: string;
   pairB: string;
@@ -23,9 +23,7 @@ export type ScheduleItem = {
   court: string | null;
 };
 
-const isPlayable = ({ status }: MatchState) => status !== "bye" && status !== "void";
-
-function toItems(category: DrawCategory, draw: Draw, pairs: Map<string, string>): ScheduleItem[] {
+function toItems(category: DrawCategory, order: number, draw: Draw, pairs: Map<string, string>): ScheduleItem[] {
   const name = (id: string) => pairs.get(id) ?? "Pareja";
   // Fuera del cuadro no se ve de cuál de los dos se habla.
   const slotName = (slot: SlotState) => {
@@ -33,12 +31,12 @@ function toItems(category: DrawCategory, draw: Draw, pairs: Map<string, string>)
     const text = slotText(slot, draw.states, name);
     return source && source.node.bracket === "consolation" ? `${text} de consolación` : text;
   };
-  return draw.states.filter(isPlayable).map((state) => {
+  return draw.states.filter(hasGame).map((state) => {
     const time = draw.schedule.get(state.node.id);
     const { a, b, result, winnerId } = state;
     return {
       id: state.node.id,
-      category: { slug: category.slug, shortName: category.shortName },
+      category: { slug: category.slug, shortName: category.shortName, order },
       title: matchTitle(state, draw.states),
       pairA: slotName(a),
       pairB: slotName(b),
@@ -63,9 +61,9 @@ const byTime = (a: ScheduleItem, b: ScheduleItem) =>
 async function loadDraws(tournamentId: string, pick: (category: DrawCategory) => string | null) {
   const [categories, pairs] = await Promise.all([listDrawCategories(tournamentId), getVisiblePairs(tournamentId)]);
   const loaded = await getDraws(categories.flatMap((category) => pick(category) ?? []));
-  const draws = categories.flatMap((category) => {
+  const draws = categories.flatMap((category, order) => {
     const draw = loaded.find(({ id }) => id === pick(category));
-    return draw ? [{ category, draw }] : [];
+    return draw ? [{ category, order, draw }] : [];
   });
   return { categories, pairs, draws };
 }
@@ -74,7 +72,7 @@ async function loadDraws(tournamentId: string, pick: (category: DrawCategory) =>
 export async function getPublicSchedule(tournamentId: string) {
   const { draws, pairs } = await loadDraws(tournamentId, ({ publishedId }) => publishedId);
   return draws
-    .flatMap(({ category, draw }) => toItems(category, draw, pairs))
+    .flatMap(({ category, order, draw }) => toItems(category, order, draw, pairs))
     .filter(({ at }) => at !== null)
     .sort(byTime);
 }
@@ -117,7 +115,7 @@ export async function getPlanner(tournamentId: string) {
   }
 
   const own = resolveRules(rules);
-  const items = loaded.draws.flatMap(({ category, draw }) => toItems(category, draw, loaded.pairs));
+  const items = loaded.draws.flatMap(({ category, order, draw }) => toItems(category, order, draw, loaded.pairs));
   const labels = new Map(
     items.map((item) => [item.id, `${item.category.shortName}, ${item.title.toLowerCase()}`]),
   );

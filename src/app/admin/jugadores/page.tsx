@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader } from "@/components/ui/table";
-import { ageOn, formatDate } from "@/lib/dates";
+import { ageOn, formatDate, today } from "@/lib/dates";
 import { listPlayers, PLAYERS_PAGE_SIZE } from "@/modules/admin/queries";
 import { requireAdmin } from "@/modules/auth/session";
 
@@ -18,7 +18,7 @@ export default async function AdminPlayersPage({ searchParams }: PageProps<"/adm
   const page = Math.min(10_000, Math.max(1, Number.parseInt(String(params.pagina), 10) || 1));
   const { players, total } = await listPlayers({ search, page });
   const pages = Math.max(1, Math.ceil(total / PLAYERS_PAGE_SIZE));
-  const today = new Date().toISOString().slice(0, 10);
+  const now = today();
   const pageHref = (target: number) =>
     `/admin/jugadores?${new URLSearchParams({ ...(search && { q: search }), pagina: String(target) })}`;
 
@@ -64,7 +64,7 @@ export default async function AdminPlayersPage({ searchParams }: PageProps<"/adm
                   <TableCell className="hidden tabular-nums md:table-cell">
                     {formatDate(player.birth_date)}
                   </TableCell>
-                  <TableCell className="tabular-nums">{ageOn(player.birth_date, today)}</TableCell>
+                  <TableCell className="tabular-nums">{ageOn(player.birth_date, now)}</TableCell>
                 </tr>
               ))}
             </TableBody>

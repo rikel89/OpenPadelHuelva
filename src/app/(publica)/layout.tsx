@@ -1,4 +1,5 @@
 import { SiteBottomNav } from "@/components/layout/site-bottom-nav";
+import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
 
 export default function PublicLayout({ children }: { children: React.ReactNode }) {
@@ -8,9 +9,7 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
       <main id="contenido" className="flex-1">
         {children}
       </main>
-      <footer className="border-t text-sm text-muted-foreground">
-        <p className="mx-auto max-w-6xl px-4 py-8 md:px-6">Open Pádel Huelva. Torneos de pádel por parejas.</p>
-      </footer>
+      <SiteFooter />
       <SiteBottomNav />
     </div>
   );

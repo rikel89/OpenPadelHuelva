@@ -83,4 +83,7 @@ export function pairPath(states: readonly MatchState[], registrationId: string) 
 
 const hasRival = ({ a, b }: MatchState, slot: 1 | 2) => (slot === 1 ? b : a).kind !== "empty";
 
+/** Si una pareja no cabe en una línea, se parte entre los dos jugadores y no dentro de un nombre. */
+export const unbroken = (pair: string) => pair.replace(/ /g, "\u00a0").replace("/\u00a0", "/ ");
+
 export const OUTCOME_LABEL = { retirement: "Abandono", walkover: "No presentados" } as const;

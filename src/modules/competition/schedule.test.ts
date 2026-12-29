@@ -126,6 +126,22 @@ describe("horario de un cuadro", () => {
     expect(after.find((b) => b.id === semi.id)!.players).toEqual(playersOf("r1"));
     expect(after.find((b) => b.id === consolation.id)!.players).toEqual(playersOf("r2"));
   });
+
+  it("no pide hora para un partido al que ya solo puede llegar una pareja", () => {
+    const retired: MatchResult = {
+      pairA: "r1", pairB: "r2", winnerId: "r1", outcome: "retirement", sets: [], loserContinues: false,
+    };
+    const after = bookings({}, new Map([[quarter.id, retired]]));
+    expect(after.some((b) => b.id === consolation.id)).toBe(false);
+    expect(after.some((b) => b.id === semi.id)).toBe(true);
+
+    // El siguiente partido sigue teniendo que esperar al cuarto del que saldrá esa pareja.
+    const other = find("main", 1, 2);
+    const next = find("consolation", 2);
+    expect(
+      conflicts({ [other.id]: "12:00", [next.id]: "12:00" }, new Map([[quarter.id, retired]])),
+    ).toContainEqual(["order", other.id, next.id]);
+  });
 });
 
 describe("cambios de horario", () => {

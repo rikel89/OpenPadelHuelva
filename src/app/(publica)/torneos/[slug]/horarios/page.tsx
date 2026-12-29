@@ -25,7 +25,9 @@ export default async function SchedulePage({ params, searchParams }: PageProps<"
 
   const days = [...new Set(items.map((item) => item.day!))];
   const now = today();
-  const categories = [...new Map(items.map(({ category }) => [category.slug, category])).values()];
+  const categories = [...new Map(items.map(({ category }) => [category.slug, category])).values()].sort(
+    (a, b) => a.order - b.order,
+  );
   const category = categories.find((item) => item.slug === query.categoria);
   // Sin elegir día: hoy, el siguiente con partidos o, si ya ha terminado, el último.
   const playing = days.filter((value) => items.some((item) => item.day === value && (!category || item.category.slug === category.slug)));

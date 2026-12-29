@@ -145,6 +145,11 @@ export function applyResult(
   };
 }
 
+/** Si se juega. Con un sitio vacío nadie lo jugará, aunque aún no se sepa qué pareja pasa. */
+export function hasGame({ a, b }: Pick<MatchState, "a" | "b">): boolean {
+  return a.kind !== "empty" && b.kind !== "empty";
+}
+
 /** Pareja campeona de un cuadro, si ya se conoce. */
 export function champion(states: readonly MatchState[], bracket: BracketKind): string | null {
   return (

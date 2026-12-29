@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { signOut } from "@/modules/auth/actions";
 import { requireUser } from "@/modules/auth/session";
 import { liveUpdates } from "@/modules/competition/live";
+import { unbroken } from "@/modules/competition/view";
 import { roundName } from "@/modules/competition/rounds";
 import { BRACKET_LABEL, REGISTRATION_STATUS } from "@/modules/labels";
 import {
@@ -64,8 +65,9 @@ export default async function PlayerPage() {
             )}
           </div>
           <form action={signOut}>
-            <Button type="submit" variant="ghost-dark" size="icon" aria-label="Cerrar sesión">
+            <Button type="submit" variant="ghost-dark" className="max-sm:px-3" aria-label="Cerrar sesión">
               <LogOut aria-hidden />
+              <span className="max-sm:hidden">Cerrar sesión</span>
             </Button>
           </form>
         </div>
@@ -130,7 +132,7 @@ async function RegistrationPanel({ registration }: { registration: MyRegistratio
               name={tournament.name}
               sizes="(min-width: 640px) 128px, 88px"
               loading="eager"
-              className="h-auto w-22 shrink-0 rounded-md border sm:w-32"
+              className="h-auto max-h-48 w-22 shrink-0 rounded-md border object-cover object-top sm:w-32"
             />
           )}
         </div>
@@ -142,6 +144,9 @@ async function RegistrationPanel({ registration }: { registration: MyRegistratio
             <Button asChild variant="outline">
               <Link href={`/inscripcion/${registration.access_token}`}>Ver la inscripción</Link>
             </Button>
+            <Button asChild variant="outline">
+              <Link href={`/torneos/${tournament.slug}`}>Página del torneo</Link>
+            </Button>
           </div>
         )}
       </div>
@@ -149,10 +154,10 @@ async function RegistrationPanel({ registration }: { registration: MyRegistratio
       {draw?.next && (
         <section className="on-dark rounded-lg bg-navy p-5 text-white">
           <h3 className="title text-2xl">Próximo partido</h3>
-          <div className="mt-4 grid grid-cols-[1fr_auto_1fr] items-center gap-3 text-center text-lg font-semibold">
-            <p>{registration.pair}</p>
+          <div className="mt-4 grid items-center justify-items-center gap-3 text-center text-lg font-semibold leading-snug sm:grid-cols-[1fr_auto_1fr]">
+            <p>{unbroken(registration.pair)}</p>
             <span className="headline -skew-x-12 bg-lime px-3 py-2 text-xl text-navy">vs</span>
-            <p>{draw.rival}</p>
+            <p>{draw.rival && unbroken(draw.rival)}</p>
           </div>
           <ul className="mt-5 flex flex-wrap justify-center gap-x-8 gap-y-2 border-t border-white/20 pt-4 [&_svg]:size-5">
             <li className="flex items-center gap-2">

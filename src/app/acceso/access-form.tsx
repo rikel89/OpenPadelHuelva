@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -56,6 +57,12 @@ export function AccessForm({ next, linkFailed }: { next: string; linkFailed: boo
       <Button type="submit" size="lg" className="mt-5 w-full" disabled={pending}>
         {pending ? "Enviando enlace…" : "Enviar enlace"}
       </Button>
+      <p className="mt-5 text-sm text-muted-foreground">
+        ¿Es tu primera vez? Tu cuenta se crea al inscribirte.{" "}
+        <Link href="/torneos" className="text-blue underline underline-offset-4">
+          Ver torneos
+        </Link>
+      </p>
     </form>
   );
 }

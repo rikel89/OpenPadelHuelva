@@ -3,7 +3,7 @@
 import { useLayoutEffect, useRef } from "react";
 
 /** Por debajo de esta escala no se leería: el cuadro se queda ahí y se desplaza de lado. */
-const MIN_SCALE = 0.7;
+const MIN_SCALE = 0.64;
 
 /**
  * Reduce el contenido lo justo para que se vea entero, sin barra horizontal. Si ni así cabe, empieza

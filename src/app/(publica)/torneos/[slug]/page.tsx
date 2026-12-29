@@ -26,6 +26,9 @@ export async function generateMetadata({ params }: PageProps<"/torneos/[slug]">)
 }
 
 function windowText(tournament: Tournament, state: WindowState) {
+  if (tournament.status === "in_progress") return "El torneo se está jugando.";
+  if (tournament.status === "finished" || tournament.status === "archived") return "Este torneo ya ha terminado.";
+  if (tournament.status === "cancelled") return "Este torneo se ha cancelado.";
   switch (state) {
     case "open":
       return `Plazo de inscripción abierto hasta el ${formatDateTime(tournament.registration_closes_at!)}.`;
@@ -34,7 +37,7 @@ function windowText(tournament: Tournament, state: WindowState) {
     case "closed":
       return "El plazo de inscripción ha terminado.";
     case "not_available":
-      return "Este torneo no admite inscripciones ahora mismo.";
+      return "El plazo de inscripción está por anunciar.";
   }
 }
 
@@ -128,7 +131,9 @@ export default async function TournamentPage({ params }: PageProps<"/torneos/[sl
               className="mt-5"
               categories={tournament.tournament_categories}
               availability={availability}
+              tournamentPath={`/torneos/${tournament.slug}`}
               registerPath={registerPath}
+              showPlaces={state === "open" || state === "not_open_yet"}
             />
           ) : (
             <EmptyState

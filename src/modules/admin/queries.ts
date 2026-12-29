@@ -12,12 +12,19 @@ function unwrap<T>(result: { data: T | null; error: unknown }, what: string): T 
   return result.data;
 }
 
+const courtOrder = new Intl.Collator("es", { numeric: true });
+
+type Timed = { scheduled_at: string | null; courts: { name: string } | null };
+const byTimeAndCourt = (a: Timed, b: Timed) =>
+  (a.scheduled_at ?? "\uffff").localeCompare(b.scheduled_at ?? "\uffff") ||
+  courtOrder.compare(a.courts?.name ?? "\uffff", b.courts?.name ?? "\uffff");
+
 export async function getDashboard(tournamentId: string) {
   const supabase = await createClient();
   const [categories, availability, payments, matches, pairs] = await Promise.all([
     supabase
       .from("tournament_categories")
-      .select("id, categories (short_name, sort_order)")
+      .select("id, categories (slug, short_name, sort_order)")
       .eq("tournament_id", tournamentId),
     getAvailability(tournamentId),
     supabase
@@ -29,7 +36,7 @@ export async function getDashboard(tournamentId: string) {
       .from("matches")
       .select(
         `id, status, outcome, scheduled_at, registration_a_id, registration_b_id, courts (name),
-         draws!inner (status, tournament_categories!inner (tournament_id, categories (short_name)))`,
+         draws!inner (status, tournament_categories!inner (tournament_id, categories (slug, short_name)))`,
       )
       .eq("draws.status", "published")
       .eq("draws.tournament_categories.tournament_id", tournamentId)
@@ -48,6 +55,7 @@ export async function getDashboard(tournamentId: string) {
       const places = availability.get(row.id);
       return {
         id: row.id,
+        slug: row.categories.slug,
         name: row.categories.short_name,
         capacity: places?.capacity ?? 0,
         confirmed: places?.confirmed ?? 0,
@@ -64,11 +72,13 @@ export async function getDashboard(tournamentId: string) {
     finishedMatches: allMatches.filter((m) => m.status === "finished").length,
     upcoming: allMatches
       .filter((m) => m.status === "scheduled" && m.registration_a_id && m.registration_b_id)
+      .sort(byTimeAndCourt)
       .slice(0, 6)
       .map((m) => ({
         id: m.id,
         scheduledAt: m.scheduled_at,
         category: m.draws.tournament_categories.categories.short_name,
+        categorySlug: m.draws.tournament_categories.categories.slug,
         pairA: pairs.get(m.registration_a_id ?? "") ?? "Por decidir",
         pairB: pairs.get(m.registration_b_id ?? "") ?? "Por decidir",
         court: m.courts?.name ?? "Sin pista",
@@ -85,7 +95,7 @@ export async function listRegistrations(tournamentId: string) {
         `id, reference, status, price_cents, created_at, notes,
          registration_submissions (slot, needs_review, submitted),
          registration_players (slot, player_id, replaced_at),
-         tournament_categories!inner (tournament_id, categories (short_name)),
+         tournament_categories!inner (tournament_id, categories (slug, short_name, sort_order)),
          payments (status)`,
       )
       .eq("tournament_categories.tournament_id", tournamentId)

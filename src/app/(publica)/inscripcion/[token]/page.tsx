@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatCents } from "@/lib/money";
 import { REGISTRATION_STATUS } from "@/modules/labels";
+import { contactPhones } from "@/modules/notifications/contact";
 import { getRegistrationByToken } from "@/modules/registrations/queries";
 
 // La dirección da acceso a la inscripción: no debe indexarse ni enviarse a otras webs.
@@ -22,6 +23,7 @@ export default async function RegistrationPage({ params }: PageProps<"/inscripci
 
   const { tournament, category, players, isPaid, price_cents: priceCents } = registration;
   const label = REGISTRATION_STATUS[registration.status];
+  const phones = contactPhones();
   const confirmed = registration.status === "confirmed";
 
   return (
@@ -36,7 +38,11 @@ export default async function RegistrationPage({ params }: PageProps<"/inscripci
           <Badge variant={label.variant}>{label.text}</Badge>
           <h2 className="title mt-3 text-3xl">{players.join(" / ")}</h2>
           <p className="mt-1 text-muted-foreground">{category.name}</p>
-          <p className="mt-5 font-semibold">{tournament.name}</p>
+          <p className="mt-5 font-semibold">
+            <Link href={`/torneos/${tournament.slug}`} className="text-blue underline underline-offset-4">
+              {tournament.name}
+            </Link>
+          </p>
           <TournamentMeta
             className="mt-2"
             startsOn={tournament.starts_on}
@@ -70,6 +76,16 @@ export default async function RegistrationPage({ params }: PageProps<"/inscripci
               <p className="mt-4 text-sm text-muted-foreground">
                 Cada uno recibirá la confirmación en su correo. Si no podéis jugar o hay algún dato mal, avisad a la organización con la referencia.
               </p>
+              {phones.length > 0 && (
+                <p className="mt-2 flex flex-wrap gap-x-4 text-sm">
+                  <span>Contacto de la organización:</span>
+                  {phones.map(({ href, label }) => (
+                    <a key={href} href={href} className="text-blue underline underline-offset-4">
+                      {label}
+                    </a>
+                  ))}
+                </p>
+              )}
             </div>
           </>
         ) : (

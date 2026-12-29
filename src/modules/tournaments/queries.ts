@@ -27,6 +27,18 @@ export async function listPublicTournaments() {
   return data;
 }
 
+/** Torneos terminados, del más reciente al más antiguo. Los archivados ya no se anuncian. */
+export async function listPastTournaments() {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("tournaments")
+    .select(SUMMARY)
+    .eq("status", "finished")
+    .order("starts_on", { ascending: false });
+  if (error) throw new Error("No se han podido cargar los torneos", { cause: error });
+  return data;
+}
+
 /** `cache` evita repetir la consulta: la piden el título de la página y su contenido. */
 export const getTournamentBySlug = cache(async (slug: string) => {
   const supabase = await createClient();
@@ -34,7 +46,7 @@ export const getTournamentBySlug = cache(async (slug: string) => {
     .from("tournaments")
     .select(
       `${SUMMARY}, description, regulations, rules, pairs_public,
-       tournament_categories (id, price_cents, is_open, rules, categories (name, short_name, gender, sort_order), draws (status)),
+       tournament_categories (id, price_cents, is_open, rules, categories (slug, name, short_name, gender, sort_order), draws (status)),
        tournament_prizes (id, title, bracket, tournament_category_id, sort_order),
        tournament_sponsors (sort_order, sponsors (id, name, website_url, logo:images (id, width, height)))`,
     )

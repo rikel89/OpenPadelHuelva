@@ -1,11 +1,15 @@
 import { SiteBottomNav } from "@/components/layout/site-bottom-nav";
+import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
 
 export default function PlayerLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="min-h-dvh pb-20 md:pb-0">
+    <div className="flex min-h-dvh flex-col pb-20 md:pb-0">
       <SiteHeader />
-      <main id="contenido">{children}</main>
+      <main id="contenido" className="flex-1">
+        {children}
+      </main>
+      <SiteFooter />
       <SiteBottomNav />
     </div>
   );

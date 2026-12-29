@@ -2,7 +2,7 @@
  * Conflictos de horario. Funciones puras: no conocen la base de datos ni la interfaz.
  * Un partido por jugar ocupa su pista y a sus jugadores desde `start` durante `minutes`.
  */
-import type { MatchState, SlotState } from "./bracket";
+import { hasGame, type MatchState, type SlotState } from "./bracket";
 
 const MINUTE = 60_000;
 
@@ -55,8 +55,14 @@ export function toBookings(
       ? source.consolationFor.flatMap(playersOf)
       : [...possible(source.a), ...possible(source.b)];
   };
+  /** Partidos de los que sale una pareja, saltando los que nadie juega porque falta un rival. */
+  const feeders = (slot: SlotState): string[] => {
+    if (slot.kind !== "pending") return [];
+    const source = byId.get(slot.from.matchId);
+    return !source || hasGame(source) ? [slot.from.matchId] : [...feeders(source.a), ...feeders(source.b)];
+  };
   return draw.states
-    .filter(({ status }) => status === "ready" || status === "pending")
+    .filter((state) => state.status !== "finished" && hasGame(state))
     .map(({ node, a, b }) => {
       const time = draw.schedule.get(node.id);
       return {
@@ -68,7 +74,7 @@ export function toBookings(
         rest,
         players: [a, b].flatMap((slot) => (slot.kind === "pair" ? playersOf(slot.id) : [])),
         possiblePlayers: [...possible(a), ...possible(b)],
-        feeders: [...new Set([a, b].flatMap((slot) => (slot.kind === "pending" ? [slot.from.matchId] : [])))],
+        feeders: [...new Set([...feeders(a), ...feeders(b)])],
       };
     });
 }

@@ -19,7 +19,7 @@ export function LinkTabs({
           href={item.href}
           aria-current={item.key === current ? "true" : undefined}
           className={cn(
-            "-mb-px flex min-h-11 items-center whitespace-nowrap border-b-4 border-transparent",
+            "-mb-px block min-h-11 content-center first-letter:uppercase whitespace-nowrap border-b-4 border-transparent",
             item.key === current ? "border-blue font-semibold text-blue" : "text-muted-foreground",
           )}
         >

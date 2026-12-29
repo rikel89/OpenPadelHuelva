@@ -6,7 +6,7 @@ import { OUTCOME_LABEL } from "@/modules/competition/view";
 /** Las dos parejas de un partido, con el marcador si ya se ha jugado. */
 export function MatchPairs({ item }: { item: ScheduleItem }) {
   return (
-    <div className="grid gap-0.5 leading-tight">
+    <div className="grid content-start gap-0.5 leading-tight">
       {(["a", "b"] as const).map((side) => (
         <p key={side} className={cn("flex justify-between gap-3", item.winner === side && "font-semibold")}>
           <span>

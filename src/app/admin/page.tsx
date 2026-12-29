@@ -6,17 +6,18 @@ import { TournamentPicker } from "@/components/tournament-picker";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader } from "@/components/ui/table";
-import { formatDate, formatDateRange, formatTime } from "@/lib/dates";
+import { formatDate, formatDateRange, formatTime, today } from "@/lib/dates";
 import { formatCents } from "@/lib/money";
 import { getDashboard } from "@/modules/admin/queries";
 import { selectTournament } from "@/modules/admin/select-tournament";
 import { requireAdmin } from "@/modules/auth/session";
 import { provisionalRules, resolveRules, RULE_LABELS, undecidedRules } from "@/modules/competition/rules";
+import { unbroken } from "@/modules/competition/view";
 import { TOURNAMENT_STATUS } from "@/modules/labels";
 import { countEmails } from "@/modules/notifications/queries";
 import { getTournamentBySlug, listTournaments } from "@/modules/tournaments/queries";
 
-export const metadata: Metadata = { title: "Resumen" };
+export const metadata: Metadata = { title: { absolute: "Resumen | Administración" } };
 
 export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
   await requireAdmin();
@@ -25,7 +26,7 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
   const selected = selectTournament(
     tournaments,
     typeof torneo === "string" ? torneo : undefined,
-    new Date().toISOString().slice(0, 10),
+    today(),
   );
 
   if (!selected) {
@@ -127,7 +128,14 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
             <TableBody>
               {dashboard.categories.map((row) => (
                 <tr key={row.id}>
-                  <TableCell className="font-semibold">{row.name}</TableCell>
+                  <TableCell className="font-semibold">
+                    <Link
+                      href={`/admin/cuadros?torneo=${selected.slug}&categoria=${row.slug}`}
+                      className="text-blue underline underline-offset-4"
+                    >
+                      {row.name}
+                    </Link>
+                  </TableCell>
                   <TableCell className="tabular-nums">
                     {row.confirmed} / {row.capacity}
                     {row.confirmed < minPairs && (
@@ -160,7 +168,7 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
                 <TableHead>Hora</TableHead>
                 <TableHead>Partido</TableHead>
                 <TableHead className="hidden sm:table-cell">Categoría</TableHead>
-                <TableHead>Pista</TableHead>
+                <TableHead className="hidden sm:table-cell">Pista</TableHead>
               </tr>
             </TableHeader>
             <TableBody>
@@ -177,11 +185,21 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
                     )}
                   </TableCell>
                   <TableCell>
-                    <span className="block">{match.pairA}</span>
-                    <span className="block">{match.pairB}</span>
+                    <span className="mb-1 block text-xs text-muted-foreground sm:hidden">
+                      {match.category}, {match.court}
+                    </span>
+                    <span className="block">{unbroken(match.pairA)}</span>
+                    <span className="block max-sm:mt-1.5 max-sm:border-t max-sm:pt-1.5">{unbroken(match.pairB)}</span>
+                    <Link
+                      href={`/admin/cuadros?torneo=${selected.slug}&categoria=${match.categorySlug}&partido=${match.id}#resultado`}
+                      aria-label={`Anotar el resultado de ${match.pairA} contra ${match.pairB}`}
+                      className="mt-1 block w-fit text-xs text-blue underline underline-offset-4"
+                    >
+                      Anotar resultado
+                    </Link>
                   </TableCell>
                   <TableCell className="hidden sm:table-cell">{match.category}</TableCell>
-                  <TableCell>
+                  <TableCell className="hidden sm:table-cell">
                     <Badge variant="info">{match.court}</Badge>
                   </TableCell>
                 </tr>

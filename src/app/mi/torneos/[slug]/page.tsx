@@ -13,8 +13,12 @@ import { requireUser } from "@/modules/auth/session";
 import { imageUrl } from "@/modules/images/limits";
 import { getMyPlayer, getMyTournament } from "@/modules/players/queries";
 import { groupPrizes } from "@/modules/tournaments/prizes";
+import { getTournamentBySlug } from "@/modules/tournaments/queries";
 
-export const metadata: Metadata = { title: "Mi torneo" };
+export async function generateMetadata({ params }: PageProps<"/mi/torneos/[slug]">): Promise<Metadata> {
+  const tournament = await getTournamentBySlug((await params).slug);
+  return { title: tournament?.name ?? "Torneo no encontrado" };
+}
 
 const CARD = "rounded-lg border bg-card p-5 md:p-6";
 
