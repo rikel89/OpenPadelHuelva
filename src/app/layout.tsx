@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Barlow_Condensed, Inter } from "next/font/google";
-import { getPublicEnv } from "@/lib/env";
+import { getPublicEnv, isTestSite } from "@/lib/env";
 import "./globals.css";
 
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
@@ -17,6 +17,7 @@ export const metadata: Metadata = {
   description: "Torneos de pádel por parejas organizados por Open Pádel Huelva.",
   applicationName: "Open Pádel Huelva",
   appleWebApp: { capable: true, title: "Pádel Huelva", statusBarStyle: "black-translucent" },
+  ...(isTestSite && { robots: { index: false, follow: false } }),
 };
 
 export const viewport: Viewport = { themeColor: "#06172E", viewportFit: "cover" };
@@ -35,6 +36,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         >
           Saltar al contenido
         </a>
+        {isTestSite && (
+          <p className="bg-lime px-4 py-2 text-center text-sm font-semibold text-navy">
+            Versión de pruebas: los torneos y las inscripciones no son reales.
+          </p>
+        )}
         {children}
       </body>
     </html>

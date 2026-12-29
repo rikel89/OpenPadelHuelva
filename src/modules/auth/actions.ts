@@ -59,9 +59,13 @@ export async function requestAccess(_: AccessState, formData: FormData): Promise
 export async function confirmAccess(formData: FormData) {
   const next = safeNext(formData.get("next"));
   const tokenHash = String(formData.get("token_hash") ?? "");
+  const code = String(formData.get("code") ?? "");
 
   const supabase = await createClient();
-  const { error } = await supabase.auth.verifyOtp({ type: "email", token_hash: tokenHash });
+  // `code` llega con el correo propio de Supabase, sin nuestra plantilla. Solo vale en el navegador que lo pidió.
+  const { error } = tokenHash
+    ? await supabase.auth.verifyOtp({ type: "email", token_hash: tokenHash })
+    : await supabase.auth.exchangeCodeForSession(code);
   if (error) redirect(`/acceso?error=enlace&next=${encodeURIComponent(next)}`);
   redirect(next);
 }

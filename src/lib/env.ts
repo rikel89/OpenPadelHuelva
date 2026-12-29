@@ -20,3 +20,6 @@ export function getPublicEnv() {
   }
   return parsed.data;
 }
+
+/** Web publicada para probar: muestra un aviso en todas las páginas y pide a los buscadores que no la incluyan. */
+export const isTestSite = process.env.TEST_SITE === "1";
