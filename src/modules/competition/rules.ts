@@ -16,14 +16,16 @@ export const competitionRulesSchema = z.strictObject({
    * se la saltó por un BYE y pierde después su primer partido. Con 8 o 16 parejas no influye.
    */
   byeLoserGoesToConsolation: z.boolean().optional(),
+  /** Si quien abandona o no se presenta en su primer partido puede jugar la consolación. */
+  retiredGoesToConsolation: z.boolean().optional(),
   seedingEnabled: z.boolean().optional(),
+  /** No cambia qué marcadores son posibles; sirve para informar. */
+  goldenPoint: z.boolean().optional(),
   /** Null: otro formato. Solo se comprueba quién gana más sets. */
   scoring: z
     .strictObject({
       setsToWin: z.number().int().min(1).max(3),
       gamesPerSet: z.number().int().min(1).max(9),
-      /** No cambia qué marcadores son posibles; sirve para informar a los jugadores. */
-      goldenPoint: z.boolean().optional(),
       finalSet: z.enum(["full_set", "super_tiebreak"]),
     })
     .nullable()
@@ -45,6 +47,8 @@ export type RuleKey = keyof CompetitionRules;
 export const RULE_LABELS: Record<RuleKey, string> = {
   consolationEnabled: "Si hay cuadro de consolación",
   byeLoserGoesToConsolation: "Consolación tras un pase sin rival",
+  retiredGoesToConsolation: "Consolación tras un abandono o una incomparecencia",
+  goldenPoint: "Punto de oro",
   seedingEnabled: "Uso de cabezas de serie",
   scoring: "Formato de puntuación",
   maxCategoriesPerPlayer: "Categorías por jugador",
@@ -63,12 +67,14 @@ export class UndefinedRulesError extends Error {
 }
 
 /**
- * Lo que la empresa ya ha decidido para todos sus torneos (28/12/2026). Un torneo o una
+ * Lo que la empresa ya ha decidido para todos sus torneos (28 y 29/12/2026). Un torneo o una
  * categoría pueden cambiarlo; lo que no aparece aquí sigue sin decidir.
  */
 export const COMPANY_RULES: CompetitionRules = {
   minPairs: 8,
   consolationEnabled: true,
+  retiredGoesToConsolation: false,
+  goldenPoint: false,
   seedingEnabled: false,
   maxCategoriesPerPlayer: 2,
 };
@@ -90,6 +96,11 @@ export function resolveRules(tournament: unknown, category: unknown = {}): Compe
     ...competitionRulesSchema.parse(tournament),
     ...competitionRulesSchema.parse(category),
   };
+}
+
+/** Reglas de un cuadro ya sorteado: lo que no se fijó al sortear se toma de las actuales. */
+export function rulesInForce(snapshot: unknown, tournament: unknown, category: unknown): CompetitionRules {
+  return { ...resolveRules(tournament, category), ...competitionRulesSchema.parse(snapshot) };
 }
 
 /** Reglas que se aplican con un valor provisional porque nadie las ha elegido todavía. */

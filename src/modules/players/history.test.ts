@@ -60,10 +60,11 @@ describe("historial de una pareja", () => {
     expect(pairRecord(play("p1"), "p3").matches).toEqual([]);
   });
 
-  it("muestra abandonos e incomparecencias sin sumarlos, mientras no se decida", () => {
+  it("cuenta un abandono o una incomparecencia como victoria de una pareja y derrota de la otra", () => {
     const partial = play(["p1", "walkover"], "p3", ["p1", "retirement"]);
     expect(pairRecord(partial, "p1").matches).toHaveLength(2);
-    expect(totalsOf([participation(partial, "p1")])).toMatchObject({ won: 0, lost: 0, uncounted: 2 });
+    expect(totalsOf([participation(partial, "p1")])).toMatchObject({ won: 2, lost: 0 });
+    expect(totalsOf([participation(partial, "p2"), participation(partial, "p3")])).toMatchObject({ won: 1, lost: 2 });
   });
 });
 
@@ -75,7 +76,7 @@ it("suma por jugador y por compañero, y cuenta una vez el torneo con dos catego
     participation(states, "p5", "Eva", "t2"),
   ];
   expect(totalsOf(all)).toEqual({
-    tournaments: 2, won: 5, lost: 2, finals: 2, titles: { main: 1, consolation: 0 }, uncounted: 0,
+    tournaments: 2, won: 5, lost: 2, finals: 2, titles: { main: 1, consolation: 0 },
   });
   expect(totalsByPartner(all).map(({ name, tournaments, won, lost }) => [name, tournaments, won, lost])).toEqual([
     ["Eva", 2, 2, 2],

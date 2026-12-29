@@ -39,13 +39,6 @@ export function PlayerHistoryView({ history }: { history: PlayerHistory }) {
             </div>
           ))}
         </dl>
-        {totals.uncounted > 0 && (
-          <p className="mt-3 text-sm text-muted-foreground">
-            {totals.uncounted === 1
-              ? "Un partido acabó por abandono o porque una pareja no se presentó. Aparece en la lista, pero no suma victoria ni derrota."
-              : `${totals.uncounted} partidos acabaron por abandono o porque una pareja no se presentó. Aparecen en la lista, pero no suman victorias ni derrotas.`}
-          </p>
-        )}
       </div>
 
       {partners.length > 0 && (

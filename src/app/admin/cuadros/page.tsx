@@ -11,7 +11,7 @@ import { selectTournament } from "@/modules/admin/select-tournament";
 import { requireAdmin } from "@/modules/auth/session";
 import { drawProblem } from "@/modules/competition/draw-check";
 import { getDraw, listConfirmedPairs, listDrawCategories, type Draw, type DrawCategory } from "@/modules/competition/queries";
-import { competitionRulesSchema, provisionalRules, resolveRules, type RuleKey } from "@/modules/competition/rules";
+import { competitionRulesSchema, provisionalRules, resolveRules, rulesInForce, type RuleKey } from "@/modules/competition/rules";
 import { FORMATS, formatOf } from "@/modules/competition/rules-form";
 import { getTournamentBySlug, getVisiblePairs, listTournaments } from "@/modules/tournaments/queries";
 import { DrawActions } from "./draw-actions";
@@ -219,6 +219,8 @@ function ResultSection({
   const match = draw.states.find(({ node }) => node.id === matchId);
   if (match?.a.kind !== "pair" || match.b.kind !== "pair") return null;
   const [a, b] = [match.a.id, match.b.id];
+  const { tournaments, rules: categoryRules } = draw.tournament_categories;
+  const rules = rulesInForce(draw.rules_snapshot, tournaments.rules, categoryRules);
   return (
     <section id="resultado" aria-labelledby="titulo-resultado" className="mt-6 max-w-3xl scroll-mt-4 rounded-lg border bg-card p-5">
       <div className="mb-3 flex items-baseline justify-between gap-4">
@@ -237,6 +239,7 @@ function ResultSection({
         pairB={{ id: b, name: name(b) }}
         result={match.result}
         consolationFor={match.consolationFor}
+        retiredContinues={rules.retiredGoesToConsolation === true}
       />
     </section>
   );
@@ -249,6 +252,10 @@ function RulesSection({ tournamentId, rules, open }: { tournamentId: string; rul
   return (
     <details className="rounded-lg border bg-card" open={open}>
       <summary className="cursor-pointer p-5 font-semibold">Reglas de juego de este torneo</summary>
+      <p className="px-5 pb-5 text-sm text-muted-foreground">
+        En todos los torneos se juega sin punto de oro, y quien abandona o no se presenta queda eliminado, sin
+        consolación.
+      </p>
       <RulesForm
         tournamentId={tournamentId}
         values={{

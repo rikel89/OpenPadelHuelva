@@ -23,12 +23,6 @@ export type PairRecord = {
   titles: BracketKind[];
 };
 
-/**
- * La empresa no ha decidido cómo cuentan un abandono o una incomparecencia (PENDING_DECISIONS.md).
- * Hasta entonces se muestran, pero no suman victorias ni derrotas.
- */
-const countsInRecord = ({ outcome }: Pick<HistoryMatch, "outcome">) => outcome === "played";
-
 /** Lo que ha hecho una pareja en un cuadro. */
 export function pairRecord(states: readonly MatchState[], pairId: string): PairRecord {
   const matches = [...states]
@@ -69,8 +63,6 @@ export type Totals = {
   lost: number;
   finals: number;
   titles: Record<BracketKind, number>;
-  /** Abandonos e incomparecencias, que todavía no suman. */
-  uncounted: number;
 };
 
 export type Participation = PairRecord & {
@@ -78,21 +70,20 @@ export type Participation = PairRecord & {
   partner: { id: string; name: string } | null;
 };
 
+/** Un abandono o una incomparecencia es una victoria para una pareja y una derrota para la otra. */
 export function totalsOf(participations: readonly Participation[]): Totals {
   const matches = participations.flatMap((participation) => participation.matches);
-  const counted = matches.filter(countsInRecord);
   const titles = participations.flatMap((participation) => participation.titles);
   return {
     // Dos categorías del mismo torneo son un solo torneo.
     tournaments: new Set(participations.map(({ tournamentId }) => tournamentId)).size,
-    won: counted.filter(({ won }) => won).length,
-    lost: counted.filter(({ won }) => !won).length,
+    won: matches.filter(({ won }) => won).length,
+    lost: matches.filter(({ won }) => !won).length,
     finals: participations.reduce((sum, { finals }) => sum + finals.length, 0),
     titles: {
       main: titles.filter((bracket) => bracket === "main").length,
       consolation: titles.filter((bracket) => bracket === "consolation").length,
     },
-    uncounted: matches.length - counted.length,
   };
 }
 

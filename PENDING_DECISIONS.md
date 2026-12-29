@@ -2,7 +2,7 @@
 
 La propuesta funcional (versión 1.0, 28/12/2026) aún no tiene la aprobación definitiva de la empresa. Mientras una regla siga aquí, la aplicación la trata como **sin decidir** y no aplica ningún valor supuesto, salvo las dos marcadas como provisionales.
 
-## Decidido por la empresa (28/12/2026)
+## Decidido por la empresa (28 y 29/12/2026)
 
 | Cuestión | Respuesta | Cómo se aplica |
 | --- | --- | --- |
@@ -10,6 +10,10 @@ La propuesta funcional (versión 1.0, 28/12/2026) aún no tiene la aprobación d
 | Parejas por categoría | Mínimo 8 y máximo 16. Se ha interpretado por categoría, no por torneo | `minPairs: 8` y `capacity` |
 | Pago | El mismo día del torneo | La inscripción se confirma al enviarla y el cobro se anota en el panel |
 | Consolación | «Todos campeones o consolación». Se ha interpretado que baja quien pierde su primer partido | `consolationEnabled: true` |
+| Abandono o incomparecencia y consolación | Quien abandona queda eliminado. Se ha interpretado que la incomparecencia se trata igual | `retiredGoesToConsolation: false` |
+| Abandono o incomparecencia en el historial | Cuentan. Se ha interpretado como derrota de esa pareja y victoria de la rival | `modules/players/history.ts` |
+| Punto de oro | No se juega | `goldenPoint: false` |
+| Sedes | Una por torneo, por ahora | `tournaments.club_id` |
 | Cabezas de serie | No hay: todas las parejas entran por igual | `seedingEnabled: false` |
 | Cuadros | Públicos | `draws_public` |
 | Premios | Varían | Se configuran por torneo, categoría y cuadro |
@@ -29,12 +33,8 @@ La empresa no ha respondido a estas dos cuestiones. Se aplica un valor para no f
 
 | Cuestión | Dónde se configura | Qué bloquea |
 | --- | --- | --- |
-| ¿Se juega con punto de oro? | `scoring.goldenPoint` | Nada: no cambia los marcadores posibles |
 | ¿Cuánto se reserva la pista para cada partido? | `matchMinutes`, en Horarios | Asignar horas: hay que elegirlo en cada torneo |
 | ¿Qué descanso mínimo hay entre dos partidos de un jugador? | `restMinutes`, en Horarios | Nada: hasta decidirlo no se avisa del descanso |
-| ¿Puede jugarse un torneo en varias sedes? | Una sede por torneo | Nada: se usan las pistas de la sede del torneo |
-| ¿Quien abandona o no se presenta en su primer partido sigue en consolación? | Se elige al anotar cada resultado | Nada |
-| ¿Cómo cuentan un abandono y una incomparecencia en el historial? | `countsInRecord`, en `modules/players/history.ts` | Nada: hasta decidirlo se muestran, pero no suman victorias ni derrotas |
 | ¿Se admiten sustituciones? ¿También tras el sorteo? | `substitutions` | Gestión de parejas |
 
 El cuadro real aportado tiene 8 parejas: quienes pierden en cuartos juegan las semifinales de consolación. Ese ejemplo no aclara qué ocurre con los BYE.
