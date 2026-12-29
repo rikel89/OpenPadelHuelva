@@ -11,6 +11,8 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   // La web local se abre en 127.0.0.1 (README). Sin esto, Next no activa ahí los formularios al desarrollar.
   allowedDevOrigins: ["127.0.0.1"],
+  // 90 es para la foto y el logotipo de la portada, que se ven a gran tamaño.
+  images: { qualities: [75, 90] },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

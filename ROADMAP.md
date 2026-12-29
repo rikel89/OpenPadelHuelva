@@ -9,6 +9,7 @@
 - [x] Acceso por enlace seguro y permisos de administración en servidor
 - [x] Sistema de diseño y logotipo oficial
 - [x] Manifiesto e iconos para instalar la aplicación
+- [x] Portada pública con el diseño entregado por la empresa
 - [x] Pantallas de lectura: inicio, torneos, área del jugador y panel
 - [x] Datos de demostración, pruebas e integración continua
 
