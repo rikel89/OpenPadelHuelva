@@ -54,6 +54,9 @@ const GAP = 5;
 const LINE = 9;
 const MIN_COLUMN = 86;
 const MIN_ROW = 52;
+// Con el día y la pista en líneas distintas, el partido es más alto.
+const MIN_TALL_ROW = 66;
+const DETAIL_LINE = 8;
 
 type Doc = InstanceType<typeof PDFDocument>;
 
@@ -91,11 +94,19 @@ export async function renderBracketPdf(input: BracketPdfInput): Promise<Buffer> 
 
 function drawPage(doc: Doc, input: BracketPdfInput, page: BracketPage) {
   const layout = layoutBracket(page.states);
+  const narrowest = Math.max(MIN_COLUMN, (A4.width - 2 * MARGIN) / layout.columns.length) - 2 * GAP;
+  // Solo la primera ronda va tan junta que necesita más hoja: las demás tienen el doble de sitio o más.
+  const isTall = page.states.some(
+    (match) =>
+      match.node.bracket === "main" &&
+      match.node.round === 1 &&
+      detailLines(doc, match, narrowest, page.schedule.get(match.node.id)).length > 1,
+  );
   // Un cuadro que no cabe en un A4 usa una hoja mayor de la misma proporción: al imprimir se ajusta.
   const scale = Math.max(
     1,
     (layout.columns.length * MIN_COLUMN) / (A4.width - 2 * MARGIN),
-    (layout.rows * MIN_ROW) / (A4.height - HEADER - TITLES - FOOTER - 12),
+    (layout.rows * (isTall ? MIN_TALL_ROW : MIN_ROW)) / (A4.height - HEADER - TITLES - FOOTER - 12),
   );
   const width = A4.width * scale;
   const height = A4.height * scale;
@@ -230,12 +241,8 @@ function drawMatch(
     const text = nameLines(doc, label, won ? "bold" : "text", textWidth);
     return { won, text, isPair: slot.kind === "pair", height: text.lines.length * LINE + 4 };
   });
-  const details = [
-    result && result.outcome !== "played" ? OUTCOME_LABEL[result.outcome] : null,
-    status !== "finished" && time?.at ? `${formatDate(time.at).slice(0, 5)}, ${formatTime(time.at)}` : null,
-    status !== "finished" ? time?.court : null,
-  ].filter(Boolean);
-  const detailsHeight = details.length > 0 ? 11 : 0;
+  const details = detailLines(doc, match, width, time);
+  const detailsHeight = details.length > 0 ? details.length * DETAIL_LINE + 3 : 0;
   const height = rows[0].height + rows[1].height + detailsHeight;
   const top = middle - height / 2;
 
@@ -256,15 +263,32 @@ function drawMatch(
   });
   if (details.length > 0) {
     doc.rect(x, y, width, detailsHeight).fill(COLOR.accent);
-    const text = details.join(" · ");
     doc.font("bold").fontSize(6.5).fillColor(COLOR.blue);
-    if (doc.widthOfString(text) > width - 10) doc.fontSize(5.8);
-    doc.text(fit(doc, text, width - 10), x + 7, y + 1.5, { lineBreak: false });
+    if (details.some((line) => doc.widthOfString(line) > width - 10)) doc.fontSize(5.8);
+    details.forEach((line, index) => {
+      doc.text(fit(doc, line, width - 10), x + 7, y + 1.5 + index * DETAIL_LINE, { lineBreak: false });
+    });
   }
   doc.restore();
   doc.lineWidth(0.6).strokeColor(COLOR.border);
   doc.moveTo(x, top + rows[0].height).lineTo(x + width, top + rows[0].height).stroke();
   doc.roundedRect(x, top, width, height, 3).stroke();
+}
+
+/** Pie del partido: día, hora y pista en una línea si caben; si no, la pista debajo. */
+function detailLines(
+  doc: Doc,
+  { result, status }: MatchState,
+  width: number,
+  time?: { at: string | null; court: string | null },
+): string[] {
+  if (status === "finished") return result && result.outcome !== "played" ? [OUTCOME_LABEL[result.outcome]] : [];
+  const parts = [time?.at ? `${formatDate(time.at).slice(0, 5)}, ${formatTime(time.at)}` : null, time?.court ?? null];
+  const details = parts.filter((part): part is string => Boolean(part));
+  if (details.length < 2) return details;
+  const line = details.join(" · ");
+  doc.font("bold").fontSize(5.8);
+  return doc.widthOfString(line) <= width - 10 ? [line] : details;
 }
 
 type Name = { lines: string[]; size: number; font: "text" | "bold" };

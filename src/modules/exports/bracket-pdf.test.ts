@@ -64,9 +64,9 @@ describe("disposición del cuadro", () => {
 
 it("genera un PDF con una página por cuadro", async () => {
   const pairs = new Map(Array.from({ length: 16 }, (_, i) => [`p${i}`, `Jesús R. / ${i % 3 ? "David M." : "María de los Ángeles V."}`]));
-  const page = (category: string, states: MatchState[]) => ({
+  const page = (category: string, states: MatchState[], court = "Pista 1") => ({
     category, states, isDraft: category === "Tercera",
-    schedule: new Map(states.map(({ node }) => [node.id, { at: "2027-01-23T11:00:00Z", court: "Pista 1" }])),
+    schedule: new Map(states.map(({ node }) => [node.id, { at: "2027-01-23T11:00:00Z", court }])),
   });
   const pdf = await renderBracketPdf({
     tournament: "Torneo de prueba",
@@ -79,9 +79,12 @@ it("genera un PDF con una página por cuadro", async () => {
       page("Quinta masculina", bracket(8, { play: 9 })),
       page("Cuarta masculina", bracket(12, { play: 7 })),
       page("Tercera", bracket(16, { play: 40 })),
+      page("Segunda", bracket(16), "Pista Central"),
+      page("Cuarta", bracket(16, { play: 21 }), "Pista Central"),
+      page("Primera", bracket(8), "Pista Central"),
     ],
   });
   expect(pdf.subarray(0, 5).toString()).toBe("%PDF-");
-  expect(pdf.toString("latin1").match(/\/Type \/Page\b/g)).toHaveLength(3);
+  expect(pdf.toString("latin1").match(/\/Type \/Page\b/g)).toHaveLength(6);
   if (process.env.PDF_OUT) writeFileSync(process.env.PDF_OUT, pdf);
 });
