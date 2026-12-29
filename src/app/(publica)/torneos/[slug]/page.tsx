@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CourtSurface } from "@/components/brand/court-surface";
 import { CategoryPlaces } from "@/components/category-places";
+import { LiveUpdates } from "@/components/live-updates";
 import { PrizeList } from "@/components/prize-list";
 import { SponsorList } from "@/components/sponsor-list";
 import { EmptyState } from "@/components/states";
@@ -11,6 +12,7 @@ import { TournamentPoster } from "@/components/tournament-poster";
 import { Button } from "@/components/ui/button";
 import { formatDateTime } from "@/lib/dates";
 import { cn } from "@/lib/utils";
+import { liveUpdates } from "@/modules/competition/live";
 import { imageUrl } from "@/modules/images/limits";
 import { tournamentWindow, type WindowState } from "@/modules/registrations/eligibility";
 import { groupPrizes } from "@/modules/tournaments/prizes";
@@ -54,6 +56,7 @@ export default async function TournamentPage({ params }: PageProps<"/torneos/[sl
 
   return (
     <>
+      <LiveUpdates {...liveUpdates([tournament])} hidden />
       <CourtSurface>
         <div
           className={cn(

@@ -40,7 +40,7 @@
 - [x] Planificación por día en el panel, horarios en la web y en el área del jugador
 - [x] Resultados por sets, abandono e incomparecencia
 - [x] Avance automático y corrección controlada de los partidos afectados
-- [ ] Actualización en directo con Supabase Realtime
+- [x] Actualización en directo con Supabase Realtime: cuadros, horarios, página del torneo y área del jugador
 
 ## Fase 4. Cierre de la primera versión
 
