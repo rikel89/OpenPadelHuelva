@@ -18,7 +18,7 @@
 - [x] Crear, editar, publicar, finalizar, cancelar y archivar torneos
 - [x] Categorías configurables, precios, plazas, plazo de inscripción y normativa por torneo
 - [x] Registro de cambios de torneos y categorías
-- [ ] Duplicar torneos
+- [x] Duplicar torneos
 - [x] Premios por categoría y cuadro
 - [x] Patrocinadores y carteles
 - [x] Formulario de inscripción de la pareja
@@ -27,7 +27,7 @@
 - [x] Cobro el día del torneo, anotado en el panel, y cancelación de inscripciones, con registro de cambios
 - Aparcado: pago en línea con Stripe, en la rama `claude/project-thread-mzwm0i`
 - [x] Ficha de jugador con sus datos y su historial
-- [ ] Corrección de datos de jugadores y revisión de discrepancias
+- [x] Corrección de datos de jugadores y revisión de discrepancias
 - [x] Área del jugador: parejas inscritas, cartel, premios y normativa
 - [x] Límite de envíos por conexión en acceso e inscripción.
 
