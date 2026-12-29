@@ -17,12 +17,14 @@ cp .env.example .env.local  # completa las claves publicable y secreta: npx supa
 npm run dev
 ```
 
-La web queda en http://127.0.0.1:3000. El acceso es por enlace: escribe uno de estos correos y abre el mensaje en http://127.0.0.1:54324.
+La web queda en http://127.0.0.1:3000. Se entra con correo y contraseña. La de estas dos cuentas es `padel-local-2026`, y solo existen en la base local:
 
 | Cuenta | Permisos |
 | --- | --- |
 | `admin@openpadel.test` | Administración |
 | `jugador@openpadel.test` | Jugador con pareja y partido |
+
+En una base local creada antes de este cambio, esas cuentas no tienen contraseña: pulsa «Crear contraseña» y abre el mensaje en http://127.0.0.1:54324.
 
 ## Comandos
 
@@ -72,7 +74,7 @@ Para recuperarla hace falta una base con las tablas creadas y sin datos. Si ya t
 - **En local.** `npx supabase db reset --no-seed` **borra la base local**. Después, `npm run db:restore -- copias/archivo.sql.gz`.
 - **En Supabase.** Crea un proyecto nuevo, conéctalo y ejecuta `npx supabase db push`. Pon su cadena de conexión (Connect, Session pooler) en la variable `RESTORE_DATABASE_URL` y ejecuta el mismo comando. Después cambia las variables de la web para que use ese proyecto y repite los pasos 2 a 4 del apartado siguiente. Este camino está sin ensayar: hazlo una vez antes de abrir inscripciones reales.
 
-Las sesiones abiertas no se copian: tras recuperar, cada persona vuelve a entrar con su enlace.
+Las sesiones abiertas no se copian: tras recuperar, cada persona vuelve a entrar con su contraseña.
 
 ## Medir el rendimiento
 
@@ -89,12 +91,17 @@ https://open-padel-huelva.vercel.app se actualiza sola con cada cambio en `main`
 1. `npx supabase link` y `npx supabase db push`. Los datos de demostración no se suben.
 2. En Authentication, URL Configuration: pon la URL de la web y añade `https://tu-dominio/**` a las redirecciones.
 3. Configura un servidor SMTP propio (Resend). El de Supabase solo sirve para pruebas: escribe únicamente a los miembros de la organización de Supabase y envía muy pocos correos por hora.
-4. En Authentication, Email Templates: copia `supabase/templates/acceso.html` en **Magic Link** y en **Confirm signup**. El plan gratuito no lo permite sin SMTP propio. Hasta entonces se usa el correo de Supabase, y el enlace solo vale en el navegador desde el que se pidió.
-5. Define en Vercel las variables de `.env.example`.
+4. En Authentication, Email Templates: copia `supabase/templates/acceso.html` en **Magic Link** y en **Confirm signup**. Es el correo para crear o recuperar la contraseña. El plan gratuito no lo permite sin SMTP propio. Hasta entonces se usa el correo de Supabase, y el enlace solo vale en el navegador desde el que se pidió.
+5. En Authentication, Sign In / Providers, Email: pon 8 como longitud mínima de la contraseña y exige letras y números.
+6. Define en Vercel las variables de `.env.example`.
    Para los avisos a los jugadores: `RESEND_API_KEY` (basta con permiso de envío), `EMAIL_FROM`, `CONTACT_PHONES` y, si quieres recibir las respuestas, `EMAIL_REPLY_TO`.
-6. Entra una vez con el correo de la primera persona administradora y ejecuta en el editor SQL:
+7. Crea la cuenta de la primera persona administradora en Authentication, Users, **Add user**, con su contraseña y **Auto Confirm User** marcado. Después ejecuta en el editor SQL:
 
 ```sql
 insert into public.staff_members (user_id)
 select id from auth.users where email = 'correo@de-la-empresa.es';
 ```
+
+Para añadir a otra persona, primero crea su contraseña, desde ahí o desde «Crear contraseña» en la web, y después recibe el permiso. No hay registro de administradores.
+
+**No ejecutes `supabase/seed.sql` en un proyecto real:** crea una cuenta de administración con una contraseña que es pública.

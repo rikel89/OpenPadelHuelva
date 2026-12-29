@@ -99,6 +99,12 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
               ? "1 aviso por correo no ha salido"
               : `${unsentEmails} avisos por correo no han salido`}
         </Link>
+        <Link
+          href="/acceso/contrasena?next=/admin"
+          className="ml-6 text-blue underline underline-offset-4 md:hidden"
+        >
+          Cambiar contraseña
+        </Link>
       </p>
 
       {undecided.length > 0 && (

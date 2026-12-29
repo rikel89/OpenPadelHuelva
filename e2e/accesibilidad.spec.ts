@@ -12,10 +12,11 @@ const SCREENS = {
     `/torneos/${DEMO}/horarios`,
     "/torneos/open-costa-de-la-luz-demo/inscripcion",
     "/acceso",
+    "/acceso/enlace",
     "/privacidad",
     "/no-existe",
   ],
-  jugador: ["/mi", "/mi/historial", `/mi/torneos/${DEMO}`],
+  jugador: ["/mi", "/acceso/contrasena", "/mi/historial", `/mi/torneos/${DEMO}`],
   admin: [
     "/admin",
     "/admin/torneos",

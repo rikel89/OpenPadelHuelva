@@ -9,3 +9,7 @@ export function safeNext(value: unknown, fallback = "/mi"): string {
     return fallback;
   }
 }
+
+/** Añade a una ruta el destino al que se iba, si lo hay. */
+export const withNext = (path: string, next: string) =>
+  next ? `${path}${path.includes("?") ? "&" : "?"}next=${encodeURIComponent(next)}` : path;

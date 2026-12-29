@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarClock, ClipboardList, ExternalLink, House, LogOut, Mail, Network, Trophy, UsersRound } from "lucide-react";
+import { CalendarClock, ClipboardList, ExternalLink, House, KeyRound, LogOut, Mail, Network, Trophy, UsersRound } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
 import { BottomNav, NavLink } from "@/components/nav-link";
 import { Button } from "@/components/ui/button";
@@ -58,6 +58,12 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           <span className="hidden min-w-0 flex-1 truncate px-3 text-sm text-white/85 md:block">
             {user.email}
           </span>
+          {/* En el móvil no cabe: se llega desde el resumen. */}
+          <Button asChild variant="ghost-dark" size="icon" className="max-md:hidden">
+            <Link href="/acceso/contrasena?next=/admin" aria-label="Cambiar contraseña" title="Cambiar contraseña">
+              <KeyRound aria-hidden />
+            </Link>
+          </Button>
           <Button type="submit" variant="ghost-dark" size="icon" aria-label="Cerrar sesión">
             <LogOut aria-hidden />
           </Button>

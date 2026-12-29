@@ -25,7 +25,7 @@ export default defineConfig({
       name: "movil",
       use: devices["Pixel 7"],
       dependencies: ["acceso"],
-      testMatch: ["accesibilidad.spec.ts", "jugador.spec.ts"],
+      testMatch: ["acceso.spec.ts", "accesibilidad.spec.ts", "jugador.spec.ts"],
     },
   ],
   webServer: {

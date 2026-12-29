@@ -5,10 +5,11 @@ import { clientKey, clientNetwork } from "./client-key";
 
 /**
  * Envíos por conexión. Holgados a propósito: en un club, muchas parejas comparten la misma wifi.
- * Solo cuentan los formularios bien rellenados, no los errores al escribir.
+ * Los de contraseña cuentan también al acertar. Solo cuentan los formularios bien rellenados, no los errores al escribir.
  */
 const LIMITS = {
   registration: { hour: 8, day: 20 },
+  password: { hour: 60, day: 300 },
   access: { hour: 20, day: 100 },
 } as const;
 

@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import {
-  enter, expectAccessible, fillPerson, mailTo, person, publishedTournament, sessionFile, unique,
+  createPassword, expectAccessible, fillPerson, mailTo, person, publishedTournament, sessionFile, unique,
 } from "./helpers";
 
 const CATEGORY = /5ª Masculina|Quinta masculina/;
@@ -60,7 +60,8 @@ test("una pareja se inscribe, recibe el correo, entra en su área y cierra la se
   });
 
   await test.step("área del jugador", async () => {
-    await enter(page, luis.email);
+    await createPassword(page, luis.email, "luis-juega-1");
+    await expect(page).toHaveURL(/\/mi$/);
     await expect(page.getByRole("link", { name: "Página del torneo" })).toHaveAttribute("href", `/torneos/${slug}`);
     await page.goto(`/mi/torneos/${slug}`);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);

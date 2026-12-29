@@ -78,7 +78,7 @@ const whenAndWhere = ({ at, court }: { at: string; court: string | null }) =>
   court ? `${when(at)}, ${court}` : when(at);
 
 const MY_AREA = { label: "Ver mi competición", path: "/mi" };
-const SIGN_IN = "Para entrar no hace falta contraseña: pide el enlace con este mismo correo.";
+const SIGN_IN = "Entra con este mismo correo. Si es tu primera vez, pulsa «Crear contraseña».";
 
 const venue = ({ club, city }: { club: string | null; city: string | null }) =>
   club && city ? `${club}, ${city}` : club;

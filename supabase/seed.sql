@@ -1,13 +1,14 @@
 -- Datos de demostración para desarrollo local. TODAS las personas son ficticias.
 -- No ejecutar en producción.
 
--- Cuentas de prueba: el enlace de acceso llega al buzón local (http://127.0.0.1:54324).
+-- Cuentas de prueba, con la contraseña `padel-local-2026`. Solo existen en la base local.
 insert into auth.users (
   instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
   raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
   confirmation_token, recovery_token, email_change, email_change_token_new
 )
-select '00000000-0000-0000-0000-000000000000', id, 'authenticated', 'authenticated', email, '', now(),
+select '00000000-0000-0000-0000-000000000000', id, 'authenticated', 'authenticated', email,
+       extensions.crypt('padel-local-2026', extensions.gen_salt('bf')), now(),
        '{"provider":"email","providers":["email"]}', '{}', now(), now(), '', '', '', ''
   from (values
     ('a0000000-0000-4000-8000-000000000001'::uuid, 'admin@openpadel.test'),

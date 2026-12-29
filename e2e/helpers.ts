@@ -10,6 +10,8 @@ if (!["127.0.0.1", "localhost"].includes(new URL(connectionString).hostname)) {
 const MAILBOX = "http://127.0.0.1:54324/api/v1";
 
 export const ACCOUNTS = { admin: "admin@openpadel.test", jugador: "jugador@openpadel.test" };
+/** La de las cuentas de `supabase/seed.sql`. */
+export const LOCAL_PASSWORD = "padel-local-2026";
 export const sessionFile = (role: keyof typeof ACCOUNTS) => `test-results/.sesiones/${role}.json`;
 
 /** Texto único, para que cada prueba tenga su torneo y sus jugadores. */
@@ -37,18 +39,33 @@ export async function mailTo(email: string, subject: RegExp, since = 0): Promise
   return (await fetch(`${MAILBOX}/message/${found!.ID}`)).json() as Promise<Mail>;
 }
 
-/** Entra con el enlace que llega por correo. */
-export async function enter(page: Page, email: string) {
+export async function signIn(page: Page, email: string, password: string) {
+  await page.goto("/acceso");
+  await page.getByLabel("Correo electrónico").fill(email);
+  await page.getByLabel("Contraseña", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+}
+
+/** Pide el enlace, lo abre desde el buzón y elige la contraseña. Vale para la primera vez y para recuperarla. */
+export async function createPassword(page: Page, email: string, password: string) {
   const since = Date.now() - 1000;
   await page.goto("/acceso");
+  await page.getByRole("link", { name: "Crear contraseña" }).click();
+  // Las dos páginas tienen un campo de correo: sin esperar se escribiría en la anterior.
+  await expect(page).toHaveURL(/\/acceso\/enlace/);
   await page.getByLabel("Correo electrónico").fill(email);
   await page.getByRole("button", { name: "Enviar enlace" }).click();
   await expect(page.getByText("Revisa tu correo")).toBeVisible();
-  const mail = await mailTo(email, /./, since);
+  const mail = await mailTo(email, /contraseña/, since);
   const link = mail.HTML.match(/href="([^"]*auth\/confirm[^"]*)"/)![1].replace(/&amp;/g, "&");
   await page.goto(link);
-  await page.getByRole("button", { name: "Entrar en mi cuenta" }).click();
-  await expect(page).toHaveURL(/\/mi$/);
+  await page.getByRole("button", { name: "Crear mi contraseña" }).click();
+  await expect(page).toHaveURL(/\/acceso\/contrasena/);
+  await page.getByLabel("Contraseña nueva").fill(password);
+  await page.getByLabel("Repite la contraseña").fill(password);
+  await page.getByRole("button", { name: "Guardar contraseña" }).click();
+  await expect(page.getByRole("heading", { name: "Contraseña guardada" })).toBeVisible();
+  await page.getByRole("link", { name: "Continuar" }).click();
 }
 
 export async function sql<T extends pg.QueryResultRow>(text: string, params: unknown[] = []): Promise<T[]> {

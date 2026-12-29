@@ -15,8 +15,9 @@ export const formError = (message: string, fields: Record<string, string> = {}):
 export function invalidForm(
   error: z.ZodError,
   nameOf: (path: PropertyKey[]) => string = (path) => String(path[0]),
+  message = "Revisa los campos marcados. No se ha guardado nada.",
 ): FormState {
   const fields: Record<string, string> = {};
   for (const issue of error.issues) fields[nameOf(issue.path)] ??= issue.message;
-  return formError("Revisa los campos marcados. No se ha guardado nada.", fields);
+  return formError(message, fields);
 }

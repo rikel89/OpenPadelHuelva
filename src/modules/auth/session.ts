@@ -31,6 +31,12 @@ export async function requireUser(next: string): Promise<SessionUser> {
   return user;
 }
 
+/** Página de inicio de cada persona al entrar: el panel para la organización y su competición para el resto. */
+export async function homeOf(supabase: Awaited<ReturnType<typeof createClient>>, userId: string) {
+  const { data } = await supabase.from("staff_members").select("role").eq("user_id", userId).maybeSingle();
+  return data?.role === "admin" ? "/admin" : "/mi";
+}
+
 /** Debe llamarse en cada página y acción de administración, no solo en el layout. */
 export async function requireAdmin(next = "/admin"): Promise<SessionUser> {
   const user = await requireUser(next);

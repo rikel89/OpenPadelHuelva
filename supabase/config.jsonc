@@ -209,10 +209,10 @@
     // Allow/disallow testing manual linking of accounts
     "enable_manual_linking": false,
     // Passwords shorter than this value will be rejected as weak. Minimum 6, recommended 8 or more.
-    "minimum_password_length": 6,
+    "minimum_password_length": 8,
     // Passwords that do not meet the following requirements will be rejected as weak. Supported values
     // are: `letters_digits`, `lower_upper_letters_digits`, `lower_upper_letters_digits_symbols`
-    "password_requirements": "",
+    "password_requirements": "letters_digits",
 
     // Configure passkey sign-ins.
     // "passkey": {
@@ -285,11 +285,11 @@
       // Misma plantilla para el primer acceso (confirmation) y los siguientes (magic_link).
       "template": {
         "magic_link": {
-          "subject": "Tu acceso a Open Pádel Huelva",
+          "subject": "Crea tu contraseña de Open Pádel Huelva",
           "content_path": "./supabase/templates/acceso.html"
         },
         "confirmation": {
-          "subject": "Tu acceso a Open Pádel Huelva",
+          "subject": "Crea tu contraseña de Open Pádel Huelva",
           "content_path": "./supabase/templates/acceso.html"
         }
       },

@@ -46,6 +46,11 @@ export default async function PlayerPage() {
           <div className="min-w-0">
             <h1 className="headline text-6xl md:text-7xl">Mi competición</h1>
             <p className="mt-3 text-white/85">{player ? `Hola, ${player.first_name}` : user.email}</p>
+            <p className="mt-2 text-sm">
+              <Link href="/acceso/contrasena?next=/mi" className="inline-block py-1 text-white underline underline-offset-4">
+                Cambiar contraseña
+              </Link>
+            </p>
             {(user.isAdmin || all.length > 0) && (
               <div className="mt-5 flex flex-wrap gap-3">
                 {user.isAdmin && (

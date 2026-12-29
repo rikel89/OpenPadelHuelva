@@ -6,7 +6,7 @@
 - [x] Modelo de datos y migraciones versionadas
 - [x] Integridad en base de datos: aforo, parejas, jugador no repetido, sorteo solo con confirmadas
 - [x] RLS en todas las tablas y separación de datos personales
-- [x] Acceso por enlace seguro y permisos de administración en servidor
+- [x] Acceso con correo y contraseña, recuperación por correo y permisos de administración en servidor
 - [x] Sistema de diseño y logotipo oficial
 - [x] Manifiesto e iconos para instalar la aplicación
 - [x] Portada pública con el diseño entregado por la empresa

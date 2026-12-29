@@ -1,16 +1,15 @@
 "use client";
 
-import { useActionState } from "react";
+import { startTransition, useActionState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { requestAccess, type AccessState } from "@/modules/auth/actions";
+import { requestPasswordLink, type LinkState } from "@/modules/auth/actions";
+import { withNext } from "@/modules/auth/safe-next";
 
-export function AccessForm({ next, linkFailed }: { next: string; linkFailed: boolean }) {
-  const [state, action, pending] = useActionState<AccessState, FormData>(requestAccess, {
-    status: "idle",
-  });
+export function LinkForm({ next, linkFailed }: { next: string; linkFailed: boolean }) {
+  const [state, action, pending] = useActionState<LinkState, FormData>(requestPasswordLink, { status: "idle" });
   const error =
     state.status === "error"
       ? state.message
@@ -23,17 +22,28 @@ export function AccessForm({ next, linkFailed }: { next: string; linkFailed: boo
       <div role="status" className="mt-6 rounded-lg bg-card p-6 text-foreground">
         <h2 className="title text-3xl">Revisa tu correo</h2>
         <p className="mt-3 leading-relaxed">
-          Hemos enviado un enlace de acceso a <strong className="break-all">{state.email}</strong>.
-          Caduca en una hora. Si no lo ves, mira en la carpeta de correo no deseado.
+          Hemos enviado un enlace a <strong className="break-all">{state.email}</strong> para que elijas tu
+          contraseña. Caduca en una hora. Si no lo ves, mira en la carpeta de correo no deseado.
         </p>
       </div>
     );
   }
 
   return (
-    <form action={action} noValidate className="mt-6 rounded-lg bg-card p-6 text-foreground">
+    <form
+      action={action}
+      // Sin esto, React vaciaría el correo escrito al fallar.
+      onSubmit={(event) => {
+        event.preventDefault();
+        const data = new FormData(event.currentTarget);
+        startTransition(() => action(data));
+      }}
+      noValidate
+      className="mt-6 rounded-lg bg-card p-6 text-foreground"
+    >
       <p className="mb-5 leading-relaxed text-muted-foreground">
-        Te enviamos un enlace seguro. Usa el correo con el que te inscribiste.
+        Te enviamos un enlace para elegirla, sea tu primera vez o la hayas olvidado. Si estás inscrito en un torneo,
+        usa el correo de la inscripción.
       </p>
       <input type="hidden" name="next" value={next} />
       <Label htmlFor="email">Correo electrónico</Label>
@@ -45,7 +55,6 @@ export function AccessForm({ next, linkFailed }: { next: string; linkFailed: boo
         inputMode="email"
         required
         className="mt-2"
-        defaultValue={state.status === "error" ? state.email : ""}
         aria-invalid={state.status === "error" || undefined}
         aria-describedby={error ? "email-error" : undefined}
       />
@@ -58,9 +67,9 @@ export function AccessForm({ next, linkFailed }: { next: string; linkFailed: boo
         {pending ? "Enviando enlace…" : "Enviar enlace"}
       </Button>
       <p className="mt-5 text-sm text-muted-foreground">
-        ¿Es tu primera vez? Tu cuenta se crea al inscribirte.{" "}
-        <Link href="/torneos" className="text-blue underline underline-offset-4">
-          Ver torneos
+        ¿Ya tienes contraseña?{" "}
+        <Link href={withNext("/acceso", next)} className="text-blue underline underline-offset-4">
+          Entrar
         </Link>
       </p>
     </form>
