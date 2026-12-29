@@ -693,6 +693,98 @@ describe("gestión de torneos", () => {
   });
 });
 
+describe("carteles y patrocinadores", () => {
+  const image = (content = "cartel") =>
+    JSON.stringify({ content: Buffer.from(content).toString("base64"), width: 10, height: 20 });
+  const setPoster = (tournament: string, value: string | null) =>
+    db.query("select public.set_tournament_poster($1, $2)", [tournament, value]);
+  const posterOf = (tournament: string) =>
+    one<string | null>("select poster_id from public.tournaments where id = $1", [tournament]);
+  const readImage = (id: string | null) =>
+    one<string | null>("select convert_from(decode(public.read_image($1), 'base64'), 'utf8')", [id]);
+
+  it("cambiar o quitar el cartel borra el anterior", async () => {
+    await actAs(ADMIN);
+    await setPoster(ENERO, image("uno"));
+    const first = await posterOf(ENERO);
+    expect(await readImage(first)).toBe("uno");
+    await setPoster(ENERO, image("dos"));
+    const second = await posterOf(ENERO);
+    expect(await readImage(second)).toBe("dos");
+    expect(await readImage(first)).toBeNull();
+    await setPoster(ENERO, null);
+    expect(await posterOf(ENERO)).toBeNull();
+    expect(await readImage(second)).toBeNull();
+  });
+
+  it("eliminar un borrador borra su cartel", async () => {
+    await actAs(ADMIN);
+    await setPoster(VERANO, image());
+    const poster = await posterOf(VERANO);
+    await db.query("select public.delete_draft_tournament($1)", [VERANO]);
+    expect(await readImage(poster)).toBeNull();
+  });
+
+  it("una visita ve el cartel publicado, pero no encuentra el de un borrador ni lee la tabla entera", async () => {
+    await actAs(ADMIN);
+    await setPoster(ENERO, image());
+    await setPoster(VERANO, image());
+    const [published, draft] = [await posterOf(ENERO), await posterOf(VERANO)];
+    await actAs(null);
+    const { rows } = await db.query("select id from public.images where id = any($1)", [[published, draft]]);
+    expect(rows).toEqual([{ id: published }]);
+    expect(await readImage(published)).toBe("cartel");
+    await expect(db.query("select content from public.images")).rejects.toThrow("permission denied");
+  });
+
+  it("guarda un patrocinador, conserva su logotipo al editarlo y lo quita si se pide", async () => {
+    await actAs(ADMIN);
+    const name = `Prueba ${randomUUID()}`;
+    const read = async () =>
+      (await db.query("select id, website_url, logo_id from public.sponsors where name = $1", [name])).rows[0];
+    const saveSponsor = (args: unknown[]) =>
+      db.query("select public.save_sponsor($1, $2, $3, $4, $5)", [name, ...args]);
+    await saveSponsor(["https://ejemplo.es", null, image("logo"), false]);
+    const { id, logo_id: logo } = await read();
+    expect(await readImage(logo)).toBe("logo");
+    await saveSponsor([null, id, null, false]);
+    expect(await read()).toEqual({ id, website_url: null, logo_id: logo });
+    await saveSponsor([null, id, null, true]);
+    expect((await read()).logo_id).toBeNull();
+    expect(await readImage(logo)).toBeNull();
+    await expect(saveSponsor([null, randomUUID(), null, false])).rejects.toThrow("sponsor_not_found");
+  });
+
+  it("sustituye los patrocinadores del torneo en el orden elegido", async () => {
+    await actAs(ADMIN);
+    const { rows } = await db.query(
+      "insert into public.sponsors (name) values ('Prueba A'), ('Prueba B') returning id",
+    );
+    const ids = rows.map(({ id }) => id).reverse();
+    await db.query("select public.save_tournament_sponsors($1, $2)", [ENERO, ids]);
+    const saved = await db.query(
+      "select sponsor_id from public.tournament_sponsors where tournament_id = $1 order by sort_order",
+      [ENERO],
+    );
+    expect(saved.rows.map(({ sponsor_id }) => sponsor_id)).toEqual(ids);
+  });
+
+  it("solo administración cambia carteles y patrocinadores", async () => {
+    for (const [user, message] of [[JUGADOR, "not_admin"], [null, "permission denied"]] as const) {
+      for (const call of [
+        `set_tournament_poster('${ENERO}', '${image()}')`,
+        "save_sponsor('Intruso')",
+        `save_tournament_sponsors('${ENERO}', '{}')`,
+      ]) {
+        await db.query("savepoint s");
+        await actAs(user);
+        await expect(db.query(`select public.${call}`)).rejects.toThrow(message);
+        await db.query("rollback to s");
+      }
+    }
+  });
+});
+
 describe("inscripción de parejas", () => {
   type Person = Record<"first_name" | "last_name" | "email" | "phone" | "birth_date" | "display_name", string>;
   const person = (changes: Partial<Person> = {}): Person => ({

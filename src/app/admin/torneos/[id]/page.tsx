@@ -5,13 +5,15 @@ import { z } from "zod";
 import { EmptyState } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { getManagedTournament, listClubs } from "@/modules/admin/queries";
+import { getManagedTournament, listClubs, listSponsors } from "@/modules/admin/queries";
 import { requireAdmin } from "@/modules/auth/session";
 import { TOURNAMENT_STATUS } from "@/modules/labels";
 import { statusChanges } from "@/modules/tournaments/status";
 import { TournamentForm } from "../tournament-form";
 import { CategoriesForm } from "./categories-form";
+import { PosterForm } from "./poster-form";
 import { PrizesForm } from "./prizes-form";
+import { SponsorsForm } from "./sponsors-form";
 import { StatusPanel } from "./status-panel";
 
 export const metadata: Metadata = { title: "Gestionar torneo" };
@@ -31,7 +33,11 @@ export default async function ManageTournamentPage({ params }: PageProps<"/admin
   const { id } = await params;
   await requireAdmin(`/admin/torneos/${id}`);
   if (!z.uuid().safeParse(id).success) notFound();
-  const [tournament, clubs] = await Promise.all([getManagedTournament(id), listClubs()]);
+  const [tournament, clubs, sponsors] = await Promise.all([
+    getManagedTournament(id),
+    listClubs(),
+    listSponsors(),
+  ]);
   if (!tournament) notFound();
 
   const status = TOURNAMENT_STATUS[tournament.status];
@@ -75,6 +81,13 @@ export default async function ManageTournamentPage({ params }: PageProps<"/admin
           <TournamentForm tournament={tournament} clubs={clubs} />
         </section>
 
+        <section aria-labelledby="cartel">
+          <h2 id="cartel" className="title mb-4 text-3xl">
+            Cartel
+          </h2>
+          <PosterForm tournamentId={tournament.id} name={tournament.name} poster={tournament.poster} />
+        </section>
+
         <section aria-labelledby="categorias">
           <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
             <h2 id="categorias" className="title text-3xl">
@@ -105,6 +118,25 @@ export default async function ManageTournamentPage({ params }: PageProps<"/admin
             categories={prizeCategories}
             prizes={tournament.prizes}
           />
+        </section>
+
+        <section aria-labelledby="patrocinadores">
+          <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
+            <h2 id="patrocinadores" className="title text-3xl">
+              Patrocinadores
+            </h2>
+            <Link href="/admin/torneos/patrocinadores" className="text-sm text-blue underline underline-offset-4">
+              Crear o editar patrocinadores
+            </Link>
+          </div>
+          {sponsors.length > 0 ? (
+            <SponsorsForm tournamentId={tournament.id} sponsors={sponsors} selectedIds={tournament.sponsorIds} />
+          ) : (
+            <EmptyState
+              title="No hay patrocinadores creados"
+              description="Crea primero los patrocinadores de la organización y después elige aquí los de este torneo."
+            />
+          )}
         </section>
 
         <section aria-labelledby="estado">

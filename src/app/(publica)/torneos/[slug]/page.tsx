@@ -4,10 +4,14 @@ import { notFound } from "next/navigation";
 import { CourtSurface } from "@/components/brand/court-surface";
 import { CategoryPlaces } from "@/components/category-places";
 import { PrizeList } from "@/components/prize-list";
+import { SponsorList } from "@/components/sponsor-list";
 import { EmptyState } from "@/components/states";
 import { TournamentMeta } from "@/components/tournament-meta";
+import { TournamentPoster } from "@/components/tournament-poster";
 import { Button } from "@/components/ui/button";
 import { formatDateTime } from "@/lib/dates";
+import { cn } from "@/lib/utils";
+import { imageUrl } from "@/modules/images/limits";
 import { tournamentWindow, type WindowState } from "@/modules/registrations/eligibility";
 import { groupPrizes } from "@/modules/tournaments/prizes";
 import { getAvailability, getTournamentBySlug } from "@/modules/tournaments/queries";
@@ -51,31 +55,55 @@ export default async function TournamentPage({ params }: PageProps<"/torneos/[sl
   return (
     <>
       <CourtSurface>
-        <div className="mx-auto max-w-6xl px-4 pb-10 pt-16 md:px-6 md:pb-14 md:pt-28">
-          <h1 className="headline max-w-[12ch] text-[clamp(4rem,17vw,8rem)]">{tournament.name}</h1>
-          <TournamentMeta
-            className="mt-6 text-lg"
-            startsOn={tournament.starts_on}
-            endsOn={tournament.ends_on}
-            club={tournament.clubs}
-          />
-          <div className="mt-8 flex flex-col gap-3 empty:hidden sm:flex-row">
-            {registerPath && hasPlaces && (
-              <Button asChild size="lg">
-                <Link href={registerPath}>Inscribir pareja</Link>
-              </Button>
-            )}
-            {hasDraws && (
-              <Button asChild size="lg" variant={registerPath && hasPlaces ? "outline" : "default"}>
-                <Link href={`/torneos/${tournament.slug}/cuadros`}>Ver cuadros</Link>
-              </Button>
-            )}
-            {hasDraws && (
-              <Button asChild size="lg" variant="outline">
-                <Link href={`/torneos/${tournament.slug}/horarios`}>Ver horarios</Link>
-              </Button>
-            )}
+        <div
+          className={cn(
+            "mx-auto max-w-6xl px-4 pb-10 pt-16 md:px-6 md:pb-14",
+            tournament.poster ? "grid items-end gap-10 md:grid-cols-[minmax(0,1fr)_auto] md:pt-14" : "md:pt-28",
+          )}
+        >
+          <div>
+            <h1 className="headline max-w-[12ch] text-[clamp(4rem,17vw,8rem)]">{tournament.name}</h1>
+            <TournamentMeta
+              className="mt-6 text-lg"
+              startsOn={tournament.starts_on}
+              endsOn={tournament.ends_on}
+              club={tournament.clubs}
+            />
+            <div className="mt-8 flex flex-col gap-3 empty:hidden sm:flex-row sm:flex-wrap">
+              {registerPath && hasPlaces && (
+                <Button asChild size="lg">
+                  <Link href={registerPath}>Inscribir pareja</Link>
+                </Button>
+              )}
+              {hasDraws && (
+                <Button asChild size="lg" variant={registerPath && hasPlaces ? "outline" : "default"}>
+                  <Link href={`/torneos/${tournament.slug}/cuadros`}>Ver cuadros</Link>
+                </Button>
+              )}
+              {hasDraws && (
+                <Button asChild size="lg" variant="outline">
+                  <Link href={`/torneos/${tournament.slug}/horarios`}>Ver horarios</Link>
+                </Button>
+              )}
+            </div>
           </div>
+          {tournament.poster && (
+            <a
+              href={imageUrl(tournament.poster.id)}
+              target="_blank"
+              rel="noopener"
+              aria-label="Ver el cartel a tamaño completo"
+              className="w-fit max-md:mx-auto"
+            >
+              <TournamentPoster
+                poster={tournament.poster}
+                name={tournament.name}
+                sizes="(min-width: 768px) 380px, 90vw"
+                className="h-auto max-h-[30rem] w-auto max-w-full rounded-lg shadow-2xl md:max-w-[22rem] lg:max-w-[26rem]"
+                preload
+              />
+            </a>
+          )}
         </div>
       </CourtSurface>
 
@@ -128,28 +156,17 @@ export default async function TournamentPage({ params }: PageProps<"/torneos/[sl
               {tournament.regulations ?? "La organización todavía no ha publicado la normativa."}
             </p>
           </section>
-          {sponsors.length > 0 && (
-            <section aria-labelledby="patrocinadores">
-              <h2 id="patrocinadores" className="title text-3xl">
-                Patrocinadores
-              </h2>
-              <ul className="mt-3 grid gap-1">
-                {sponsors.map(({ sponsors: sponsor }) => (
-                  <li key={sponsor.id}>
-                    {sponsor.website_url ? (
-                      <a href={sponsor.website_url} rel="noopener" className="text-blue underline">
-                        {sponsor.name}
-                      </a>
-                    ) : (
-                      sponsor.name
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
         </div>
       </div>
+
+      {sponsors.length > 0 && (
+        <section aria-labelledby="patrocinadores" className="mx-auto max-w-6xl px-4 pb-12 md:px-6 md:pb-16">
+          <h2 id="patrocinadores" className="title text-4xl">
+            Patrocinadores
+          </h2>
+          <SponsorList className="mt-5" sponsors={sponsors.map(({ sponsors: sponsor }) => sponsor)} />
+        </section>
+      )}
     </>
   );
 }

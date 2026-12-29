@@ -23,6 +23,9 @@ export default async function AdminTournamentsPage() {
           <Button asChild variant="outline">
             <Link href="/admin/torneos/categorias">Categorías</Link>
           </Button>
+          <Button asChild variant="outline">
+            <Link href="/admin/torneos/patrocinadores">Patrocinadores</Link>
+          </Button>
           <Button asChild>
             <Link href="/admin/torneos/nuevo">
               <Plus aria-hidden />

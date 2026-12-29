@@ -5,15 +5,18 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { requireAdmin } from "@/modules/auth/session";
+import { readImage } from "@/modules/images/process";
 import { sendEmailsAfterResponse } from "@/modules/notifications/dispatch";
 import { formError, invalidForm, type FormState } from "./form-state";
 import {
   catalogCategorySchema,
   readCategoryRows,
   readPrizeRows,
+  sponsorSchema,
   tournamentCategoriesSchema,
   tournamentPrizesSchema,
   tournamentSchema,
+  tournamentSponsorsSchema,
 } from "./schema";
 import { slugify } from "./slug";
 import { canChangeStatus, type TournamentStatus } from "./status";
@@ -176,6 +179,89 @@ export async function saveTournamentPrizes(
     return formError("No se ha guardado nada: una de las categorías ya no está en el torneo. Recarga la página.");
   }
   if (error) return failed("saveTournamentPrizes", error);
+  refreshPages();
+  return { status: "saved" };
+}
+
+export async function saveTournamentPoster(
+  tournamentId: string,
+  _: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  await requireAdmin("/admin/torneos");
+  const image = await readImage(formData.get("poster"), "poster");
+  if (image.status === "invalid") return formError("No se ha guardado el cartel.", { poster: image.message });
+  if (image.status === "empty") return formError("No se ha guardado nada.", { poster: "Elige una imagen." });
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_tournament_poster", {
+    p_tournament_id: tournamentId,
+    p_image: image.data,
+  });
+  if (error) return failed("saveTournamentPoster", error);
+  refreshPages();
+  return { status: "saved" };
+}
+
+export async function removeTournamentPoster(tournamentId: string): Promise<FormState> {
+  await requireAdmin("/admin/torneos");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_tournament_poster", { p_tournament_id: tournamentId });
+  if (error) return failed("removeTournamentPoster", error);
+  refreshPages();
+  return { status: "saved" };
+}
+
+export async function saveTournamentSponsors(
+  tournamentId: string,
+  _: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  await requireAdmin("/admin/torneos");
+  const parsed = tournamentSponsorsSchema.safeParse(formData.getAll("sponsorId"));
+  if (!parsed.success) return formError("La lista no es válida. Recarga la página.");
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("save_tournament_sponsors", {
+    p_tournament_id: tournamentId,
+    p_sponsor_ids: parsed.data,
+  });
+  if (error?.code === FOREIGN_KEY_VIOLATION) {
+    return formError("No se ha guardado nada: uno de los patrocinadores ya no existe. Recarga la página.");
+  }
+  if (error) return failed("saveTournamentSponsors", error);
+  refreshPages();
+  return { status: "saved" };
+}
+
+/** Crea el patrocinador si `id` es null; si no, lo modifica en todos los torneos que lo muestran. */
+export async function saveSponsor(id: string | null, _: FormState, formData: FormData): Promise<FormState> {
+  await requireAdmin("/admin/torneos/patrocinadores");
+  const { logo, ...fields } = Object.fromEntries(formData);
+  const parsed = sponsorSchema.safeParse(fields);
+  if (!parsed.success) return invalidForm(parsed.error);
+  const image = await readImage(logo, "logo");
+  if (image.status === "invalid") return formError("No se ha guardado nada.", { logo: image.message });
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("save_sponsor", {
+    p_id: id ?? undefined,
+    p_name: parsed.data.name,
+    p_website_url: parsed.data.websiteUrl,
+    p_logo: image.status === "ok" ? image.data : undefined,
+    p_remove_logo: parsed.data.removeLogo,
+  });
+  if (error?.message === "sponsor_not_found") return formError("Este patrocinador ya no existe.");
+  if (error) return failed("saveSponsor", error);
+  refreshPages();
+  return { status: "saved" };
+}
+
+export async function deleteSponsor(id: string): Promise<FormState> {
+  await requireAdmin("/admin/torneos/patrocinadores");
+  const supabase = await createClient();
+  const { error } = await supabase.from("sponsors").delete().eq("id", id);
+  if (error) return failed("deleteSponsor", error);
   refreshPages();
   return { status: "saved" };
 }

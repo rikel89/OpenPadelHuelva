@@ -4,6 +4,7 @@ import {
   NEW_CLUB,
   readCategoryRows,
   readPrizeRows,
+  sponsorSchema,
   tournamentCategoriesSchema,
   tournamentPrizesSchema,
   tournamentSchema,
@@ -123,3 +124,22 @@ it.each([
 ])("la dirección de «%s» es %s", (name, slug) => {
   expect(slugify(name)).toBe(slug);
 });
+
+it.each([
+  ["www.ejemplo.es", "https://www.ejemplo.es"],
+  ["https://ejemplo.es/padel?a=1", "https://ejemplo.es/padel?a=1"],
+  ["", undefined],
+])("la web «%s» de un patrocinador se guarda como %s", (websiteUrl, saved) => {
+  expect(sponsorSchema.parse({ name: "Marisma", websiteUrl })).toEqual({
+    name: "Marisma",
+    websiteUrl: saved,
+    removeLogo: false,
+  });
+});
+
+it.each(["http://ejemplo.es", "javascript:alert(1)", "ejemplo", "no es una web"])(
+  "rechaza la web de patrocinador «%s»",
+  (websiteUrl) => {
+    expect(sponsorSchema.safeParse({ name: "Marisma", websiteUrl }).success).toBe(false);
+  },
+);

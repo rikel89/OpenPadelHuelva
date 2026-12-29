@@ -134,6 +134,31 @@ export function readPrizeRows(formData: FormData) {
   return { keys, rows };
 }
 
+export const MAX_SPONSORS = 50;
+
+export const tournamentSponsorsSchema = z
+  .array(z.uuid())
+  .max(MAX_SPONSORS)
+  .transform((ids) => [...new Set(ids)]);
+
+export const sponsorSchema = z.object({
+  name: requiredText("Escribe el nombre del patrocinador.", 80),
+  // Se admite «www.ejemplo.es»: lo normal es copiarla sin el principio.
+  websiteUrl: z
+    .string()
+    .trim()
+    .max(300, "Usa como máximo 300 caracteres.")
+    .transform((value) => (value && !/^[a-z][a-z0-9+.-]*:/i.test(value) ? `https://${value}` : value))
+    .pipe(
+      z.union([
+        z.literal(""),
+        z.url({ protocol: /^https$/, hostname: z.regexes.domain }),
+      ], { error: "Escribe una web como https://www.ejemplo.es." }),
+    )
+    .transform((value) => value || undefined),
+  removeLogo: z.literal("on").optional().transform(Boolean),
+});
+
 export const catalogCategorySchema = z.object({
   name: requiredText("Escribe el nombre de la categoría.", 80),
   shortName: requiredText("Escribe el nombre corto.", 30),

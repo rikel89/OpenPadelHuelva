@@ -6,7 +6,7 @@ Una sola aplicación Next.js (App Router) sobre Supabase. Sin microservicios ni 
 src/
   app/            Rutas: (publica), acceso, auth/confirm, mi (jugador), admin
   components/     brand (logotipo y pista), ui (shadcn), piezas compartidas
-  modules/        Dominio: auth, tournaments, registrations, players, competition, exports, limits, notifications, admin
+  modules/        Dominio: auth, tournaments, registrations, players, competition, exports, images, limits, notifications, admin
   lib/            Supabase, entorno, fechas, dinero
 assets/fonts/     Tipografías de los PDF, recortadas a los caracteres latinos (licencia OFL)
 supabase/         Migraciones, datos de demostración, plantilla de correo y pruebas SQL
@@ -34,6 +34,9 @@ erDiagram
   tournament_categories ||--o{ registrations : recibe
   tournaments ||--o{ tournament_prizes : premia
   tournaments ||--o{ tournament_sponsors : patrocina
+  sponsors ||--o{ tournament_sponsors : aparece
+  images |o--o| tournaments : cartel
+  images |o--o| sponsors : logotipo
   clubs ||--o{ courts : tiene
   clubs ||--o{ tournaments : acoge
   tournament_categories ||--o{ draws : sortea
@@ -60,6 +63,7 @@ Además: `staff_members` (permisos), `stripe_events` (sin uso, para el pago en l
 - **Estado del torneo:** los cambios posibles están en `modules/tournaments/status.ts`. Un torneo con inscripciones no vuelve a borrador, porque sus jugadores dejarían de verlo.
 - **Dirección web del torneo:** sale del nombre y se fija al publicar, para no romper enlaces compartidos.
 - **Registro de cambios:** un trigger anota en `audit_log` quién cambió qué en torneos y categorías.
+- **Carteles y logotipos:** se guardan en la tabla `images`, no en Supabase Storage, para que funcionen también en una base local sin ese servicio. El servidor los reduce, los pasa a WebP y les quita los metadatos. `/imagenes/<id>.webp` los sirve con caché permanente, porque cada versión tiene su propio id; al sustituir una imagen, un trigger borra la anterior. Conocer el id basta para verla, aunque el torneo sea un borrador.
 - **Sustituciones:** cierran la fila anterior y crean otra. El histórico no se pierde.
 - **Acceso:** enlace por correo que se confirma con un botón. Así un antivirus de correo que visite el enlace no lo gasta.
 - **Permisos:** `proxy.ts` solo desvía a quien no ha entrado. `requireAdmin` valida en cada página y RLS lo repite en la base de datos.

@@ -187,6 +187,22 @@ export async function listCatalog() {
   );
 }
 
+/** Patrocinadores de todos los torneos, con cuántos los muestran. */
+export async function listSponsors() {
+  const supabase = await createClient();
+  const sponsors = unwrap(
+    await supabase
+      .from("sponsors")
+      .select("id, name, website_url, logo:images (id, width, height), tournament_sponsors (count)")
+      .order("name"),
+    "los patrocinadores",
+  );
+  return sponsors.map(({ tournament_sponsors: uses, ...sponsor }) => ({
+    ...sponsor,
+    tournamentCount: uses[0]?.count ?? 0,
+  }));
+}
+
 /** Sedes de los torneos. En el panel se llaman así; la tabla es `clubs`. */
 export async function listClubs() {
   const supabase = await createClient();
@@ -201,7 +217,8 @@ export async function getManagedTournament(id: string) {
       .from("tournaments")
       .select(
         `id, slug, name, status, description, regulations, club_id, starts_on, ends_on,
-         registration_opens_at, registration_closes_at,
+         registration_opens_at, registration_closes_at, poster:images (id, width, height),
+         tournament_sponsors (sponsor_id, sort_order),
          tournament_categories (id, category_id, capacity, price_cents, is_open, registrations (count)),
          tournament_prizes (id, title, bracket, tournament_category_id, sort_order)`,
       )
@@ -215,7 +232,12 @@ export async function getManagedTournament(id: string) {
   }
   if (!tournament.data) return null;
 
-  const { tournament_categories: offered, tournament_prizes: prizes, ...fields } = tournament.data;
+  const {
+    tournament_categories: offered,
+    tournament_prizes: prizes,
+    tournament_sponsors: sponsors,
+    ...fields
+  } = tournament.data;
   const offeredByCategory = new Map(offered.map((row) => [row.category_id, row]));
   const categories = catalog
     // Una categoría retirada del catálogo sigue en los torneos que ya la ofrecen.
@@ -240,6 +262,7 @@ export async function getManagedTournament(id: string) {
     ...fields,
     categories,
     prizes: prizes.sort((a, b) => a.sort_order - b.sort_order),
+    sponsorIds: sponsors.sort((a, b) => a.sort_order - b.sort_order).map(({ sponsor_id }) => sponsor_id),
     hasRegistrations: categories.some((category) => category.hasRegistrations),
   };
 }

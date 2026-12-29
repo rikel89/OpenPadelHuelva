@@ -157,6 +157,20 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"images": {
+                  Row: {
+                    "content": string,"created_at": string,"height": number,"id": string,"width": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "content": string,"created_at"?: string,"height": number,"id"?: string,"width": number
+                  }
+                  Update: {
+                    "content"?: string,"created_at"?: string,"height"?: number,"id"?: string,"width"?: number
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"match_sets": {
                   Row: {
                     "games_a": number,"games_b": number,"match_id": string,"set_number": number,"tiebreak_a": number | null,"tiebreak_b": number | null
@@ -375,17 +389,23 @@ isOneToOne: false
                   ]
                 },"sponsors": {
                   Row: {
-                    "created_at": string,"id": string,"logo_path": string | null,"name": string,"website_url": string | null
+                    "created_at": string,"id": string,"logo_id": string | null,"name": string,"website_url": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"id"?: string,"logo_path"?: string | null,"name": string,"website_url"?: string | null
+                    "created_at"?: string,"id"?: string,"logo_id"?: string | null,"name": string,"website_url"?: string | null
                   }
                   Update: {
-                    "created_at"?: string,"id"?: string,"logo_path"?: string | null,"name"?: string,"website_url"?: string | null
+                    "created_at"?: string,"id"?: string,"logo_id"?: string | null,"name"?: string,"website_url"?: string | null
                   }
                   Relationships: [
-                    
+                    {
+      foreignKeyName: "sponsors_logo_id_fkey"
+      columns: ["logo_id"]
+isOneToOne: true
+      referencedRelation: "images"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"staff_members": {
                   Row: {
@@ -495,14 +515,14 @@ isOneToOne: false
                   ]
                 },"tournaments": {
                   Row: {
-                    "club_id": string | null,"created_at": string,"description": string | null,"draws_public": boolean,"ends_on": string,"hold_minutes": number,"id": string,"name": string,"pairs_public": boolean | null,"poster_path": string | null,"registration_closes_at": string | null,"registration_opens_at": string | null,"regulations": string | null,"rules": NonNullable<Json>,"schedule_version": number,"slug": string,"starts_on": string,"status": Database["public"]['Enums']["tournament_status"],"updated_at": string
+                    "club_id": string | null,"created_at": string,"description": string | null,"draws_public": boolean,"ends_on": string,"hold_minutes": number,"id": string,"name": string,"pairs_public": boolean | null,"poster_id": string | null,"registration_closes_at": string | null,"registration_opens_at": string | null,"regulations": string | null,"rules": NonNullable<Json>,"schedule_version": number,"slug": string,"starts_on": string,"status": Database["public"]['Enums']["tournament_status"],"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "club_id"?: string | null,"created_at"?: string,"description"?: string | null,"draws_public"?: boolean,"ends_on": string,"hold_minutes"?: number,"id"?: string,"name": string,"pairs_public"?: boolean | null,"poster_path"?: string | null,"registration_closes_at"?: string | null,"registration_opens_at"?: string | null,"regulations"?: string | null,"rules"?: NonNullable<Json>,"schedule_version"?: number,"slug": string,"starts_on": string,"status"?: Database["public"]['Enums']["tournament_status"],"updated_at"?: string
+                    "club_id"?: string | null,"created_at"?: string,"description"?: string | null,"draws_public"?: boolean,"ends_on": string,"hold_minutes"?: number,"id"?: string,"name": string,"pairs_public"?: boolean | null,"poster_id"?: string | null,"registration_closes_at"?: string | null,"registration_opens_at"?: string | null,"regulations"?: string | null,"rules"?: NonNullable<Json>,"schedule_version"?: number,"slug": string,"starts_on": string,"status"?: Database["public"]['Enums']["tournament_status"],"updated_at"?: string
                   }
                   Update: {
-                    "club_id"?: string | null,"created_at"?: string,"description"?: string | null,"draws_public"?: boolean,"ends_on"?: string,"hold_minutes"?: number,"id"?: string,"name"?: string,"pairs_public"?: boolean | null,"poster_path"?: string | null,"registration_closes_at"?: string | null,"registration_opens_at"?: string | null,"regulations"?: string | null,"rules"?: NonNullable<Json>,"schedule_version"?: number,"slug"?: string,"starts_on"?: string,"status"?: Database["public"]['Enums']["tournament_status"],"updated_at"?: string
+                    "club_id"?: string | null,"created_at"?: string,"description"?: string | null,"draws_public"?: boolean,"ends_on"?: string,"hold_minutes"?: number,"id"?: string,"name"?: string,"pairs_public"?: boolean | null,"poster_id"?: string | null,"registration_closes_at"?: string | null,"registration_opens_at"?: string | null,"regulations"?: string | null,"rules"?: NonNullable<Json>,"schedule_version"?: number,"slug"?: string,"starts_on"?: string,"status"?: Database["public"]['Enums']["tournament_status"],"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -510,6 +530,12 @@ isOneToOne: false
       columns: ["club_id"]
 isOneToOne: false
       referencedRelation: "clubs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "tournaments_poster_id_fkey"
+      columns: ["poster_id"]
+isOneToOne: true
+      referencedRelation: "images"
       referencedColumns: ["id"]
     }
                   ]
@@ -545,6 +571,9 @@ isOneToOne: false
 "publish_draw":
 { Args: { "p_actor_id": string,"p_draw_id": string }; Returns: undefined
                            },
+"read_image":
+{ Args: { "p_id": string }; Returns: string
+                           },
 "record_registration_payment":
 { Args: { "p_registration_id": string }; Returns: undefined
                            },
@@ -563,11 +592,20 @@ isOneToOne: false
 "save_match_schedule":
 { Args: { "p_actor_id": string,"p_changes": Json,"p_expected_version": number,"p_tournament_id": string }; Returns: undefined
                            },
+"save_sponsor":
+{ Args: { "p_id"?: string,"p_logo"?: Json,"p_name": string,"p_remove_logo"?: boolean,"p_website_url"?: string }; Returns: undefined
+                           },
 "save_tournament_categories":
 { Args: { "p_categories": Json,"p_tournament_id": string }; Returns: undefined
                            },
 "save_tournament_prizes":
 { Args: { "p_prizes": Json,"p_tournament_id": string }; Returns: undefined
+                           },
+"save_tournament_sponsors":
+{ Args: { "p_sponsor_ids": (string)[],"p_tournament_id": string }; Returns: undefined
+                           },
+"set_tournament_poster":
+{ Args: { "p_image"?: Json,"p_tournament_id": string }; Returns: undefined
                            },
 "tournament_availability":
 { Args: { "p_tournament_id": string }; Returns: {

@@ -19,7 +19,7 @@
 - [x] Registro de cambios de torneos y categorías
 - [ ] Duplicar torneos
 - [x] Premios por categoría y cuadro
-- [ ] Patrocinadores y carteles
+- [x] Patrocinadores y carteles
 - [x] Formulario de inscripción de la pareja
 - [x] Función transaccional de alta: confirma al momento, reutiliza perfiles y no revela si existen
 - [x] Página de la inscripción, con el estado del pago
@@ -27,7 +27,7 @@
 - Aparcado: pago en línea con Stripe, en la rama `claude/project-thread-mzwm0i`
 - [x] Ficha de jugador con sus datos y su historial
 - [ ] Corrección de datos de jugadores y revisión de discrepancias
-- [ ] Área del jugador: parejas inscritas, cartel, premios y normativa
+- [x] Área del jugador: parejas inscritas, cartel, premios y normativa
 - [x] Límite de envíos por conexión en acceso e inscripción.
 
 ## Fase 3. Competición

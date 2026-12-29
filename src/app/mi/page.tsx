@@ -3,6 +3,7 @@ import Link from "next/link";
 import { CalendarDays, Check, History, LogOut, MapPin } from "lucide-react";
 import { CourtSurface } from "@/components/brand/court-surface";
 import { EmptyState } from "@/components/states";
+import { TournamentPoster } from "@/components/tournament-poster";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatDate, formatDateRange, formatTime } from "@/lib/dates";
@@ -93,23 +94,41 @@ async function RegistrationPanel({ registration }: { registration: MyRegistratio
   const draw = registration.status === "confirmed" ? await getMyDraw(registration.id, registration.pairs) : null;
 
   return (
-    <article className="grid gap-4">
+    <article className="grid grid-cols-[minmax(0,1fr)] gap-4">
       <div className="relative rounded-lg border bg-card p-5">
-        <Badge variant={status.variant}>
-          {registration.status === "confirmed" && <Check aria-hidden />}
-          {status.text}
-        </Badge>
-        <h2 className="title mt-3 text-3xl">{tournament.name}</h2>
-        <p className="mt-1 text-muted-foreground">
-          {formatDateRange(tournament.starts_on, tournament.ends_on)}
-        </p>
-        <p className="mt-4 font-semibold">{registration.pair}</p>
-        <p className="text-sm text-muted-foreground">{category.short_name}</p>
-        <p className="mt-4 text-sm text-muted-foreground">Referencia {registration.reference}</p>
+        <div className="flex items-start justify-between gap-5">
+          <div className="min-w-0">
+            <Badge variant={status.variant}>
+              {registration.status === "confirmed" && <Check aria-hidden />}
+              {status.text}
+            </Badge>
+            <h2 className="title mt-3 text-3xl">{tournament.name}</h2>
+            <p className="mt-1 text-muted-foreground">
+              {formatDateRange(tournament.starts_on, tournament.ends_on)}
+            </p>
+            <p className="mt-4 font-semibold">{registration.pair}</p>
+            <p className="text-sm text-muted-foreground">{category.short_name}</p>
+            <p className="mt-4 text-sm text-muted-foreground">Referencia {registration.reference}</p>
+          </div>
+          {tournament.poster && (
+            <TournamentPoster
+              poster={tournament.poster}
+              name={tournament.name}
+              sizes="(min-width: 640px) 128px, 88px"
+              loading="eager"
+              className="h-auto w-22 shrink-0 rounded-md border sm:w-32"
+            />
+          )}
+        </div>
         {registration.status === "confirmed" && (
-          <Button asChild variant="outline" className="mt-4">
-            <Link href={`/inscripcion/${registration.access_token}`}>Ver la inscripción</Link>
-          </Button>
+          <div className="mt-4 flex flex-wrap gap-3">
+            <Button asChild variant="secondary">
+              <Link href={`/mi/torneos/${tournament.slug}`}>Parejas, premios y normativa</Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link href={`/inscripcion/${registration.access_token}`}>Ver la inscripción</Link>
+            </Button>
+          </div>
         )}
       </div>
 
